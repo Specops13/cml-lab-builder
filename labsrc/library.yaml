@@ -48,6 +48,7 @@ topics:
   32-lisp-msmr-xtr: [tunnels]
   33-netconf-restconf-eem: [automation, assurance]
   34-isis-levels-route-leak: [isis, routing-policy]
+  35-sdwan-fabric-bringup: [sdwan, tunnels]
   eigrp-basic: [eigrp]
   ospf-multiarea-stub: [ospf]
   troubleshoot-ospf-7node: [troubleshooting, ospf]

@@ -855,6 +855,30 @@ IS-IS is not in ENCOR 350-401 v1.2 or ENARSI 300-410 v1.1, so the lab uses the C
 lists IS-IS). It is IOL-only, installs in any 3.x app (it is in the online library, so no update is needed for it) and gets the new **IS-IS** library topic (older apps file it under
 *Redistribution & PBR*).
 
+### Walkthrough added in 3.4.0: Catalyst SD-WAN (needs app 3.4.0)
+| Lab | Nodes / RAM | Covers (examples) |
+|---|---|---|
+| `35-sdwan-fabric-bringup`: a Catalyst SD-WAN fabric from empty nodes. Manager, Validator and Controller on the CLI (system IP, site ID, org name, vBond, VPN 0/512, tunnel interfaces), an enterprise root CA with openssl, controller CSRs signed and installed, the WAN edge list, two Catalyst 8000v edges activated with chassis number and token, OMP, BFD and a service VPN | SD-WAN Manager + Validator + Controller + 2 C8000v SD-WAN edges + 2 IOL + external connector, ~50 GB, 24 vCPUs | ENCOR 1.2, 1.2.a/b, CCIE-EI 2.2.a (management, orchestration, control planes), 2.2.b.iv/v (system and transport configuration), 2.2.c (OMP) |
+
+What the lab needs:
+- **The Catalyst SD-WAN images** from CML's *supplemental* reference-platform ISO (node definitions `cat-sdwan-manager`,
+  `cat-sdwan-validator`, `cat-sdwan-controller`, `cat-sdwan-edge`). *Build* stops with a clear message if one is missing.
+- **About 50 GB of RAM and 24 vCPUs** on the CML server (the Manager alone takes 32 GB), and a CML license above
+  CML-Free (the lab runs 7 nodes plus the connector; CML-Free allows 5).
+- **A System Bridge** (bridge0, on your LAN with DHCP): the Manager's VPN 512 interface takes an address from your
+  LAN through it, and you open the Manager GUI there.
+- **No Smart Account.** The lab uses Cisco's own lab WAN edge list (`serialFile.viptela` from the BSD-licensed
+  [SD-WAN Lab Deployment Tool](https://github.com/cisco-open/sdwan-lab-deployment-tool)), which is why the organization
+  name is `cml-sdwan-lab-tool`.
+- **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every SD-WAN node. The edges force a new password at their first
+  login (admin/admin); the app types this one for you when it opens their console.
+
+The app checks every step over the consoles (Viptela OS on the control components, IOS XE in controller mode on the
+edges). *Apply this step for me* pushes the CLI parts (`config` ... `commit` / `config-transaction` ... `commit`). The
+GUI work, the certificates and the `request ...` commands are yours. The outputs the lab was validated against are
+synthesized from Cisco's documentation, not recorded on real devices. *Test lab -> Live test* does not fit this lab
+(the GUI steps cannot be pre-applied), so the first real run of the walkthrough is the test.
+
 ### RAM estimate and the RAM heavy tag
 Every lab shows an estimate of the CML server RAM it needs, summed from the default RAM of each node's CML 2.9 node
 definition: `iol-xe`/`ioll2-xe` 1 GB, `iosv` 0.5 GB, `iosvl2` 0.75 GB, `csr1000v` 3 GB, `cat8000v` 4 GB, `nxosv9000`
@@ -1348,7 +1372,7 @@ After changing the schema, templates, guide or example, run `python -m cmllab do
 fact you want pinned (0 to 2 asserts). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Version and changelog
-Current version: **3.3.10**. It is shown in the UI header, by `cmllab version` and by `/api/health`.
+Current version: **3.4.0**. It is shown in the UI header, by `cmllab version` and by `/api/health`.
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release, and [Releases](https://github.com/Specops13/cml-lab-builder/releases) for downloads.
 
 ## License

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .templates import expand_check
 
-from .platforms import DEFINITIONS, MAX_PORTS, PLATFORMS, is_linux, placeholders
+from .platforms import DEFINITIONS, MAX_PORTS, PLATFORMS, is_linux, node_def, placeholders
 
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,30}$")
 
@@ -278,13 +278,24 @@ class Lab(_Strict):
                 errs.append(f"{n.name}: write literal {n.definition} interface names, not %ifN% placeholders")
         linux = {n.name for n in self.nodes if is_linux(n.definition)}
         for n in self.nodes:
-            if n.name in linux and not n.config.lstrip().startswith("#cloud-config"):
+            nd = node_def(n.definition)
+            os_ = nd.os if nd else "ios"
+            if os_ in ("linux", "sdwan") and not n.config.lstrip().startswith("#cloud-config"):
                 errs.append(f"{n.name}: a {n.definition} node's config is cloud-init user-data starting with #cloud-config")
+            if os_ == "none" and (not n.config.strip() or "\n" in n.config.strip()):
+                errs.append(f"{n.name}: an external_connector's config is one line naming the CML bridge "
+                            "(System Bridge, NAT or a bridge name)")
+        for ln in self.links:
+            for end in (ln.a, ln.b):
+                nd = node_def(self.node(end.node).definition) if end.node in names else None
+                if nd and end.port >= nd.ports:
+                    errs.append(f"{end.node}: a {nd.id} node has {nd.ports} port(s); port {end.port} does not exist")
         graded = [c.device for c in self.checks] + [c.device for f in self.faults for c in f.checks] + \
             [c.device for st in self.steps for c in st.checks] + [v.device for st in self.steps for v in st.verify] + \
             [d for st in self.steps for d in st.config] + [d for d in (self.solution or {})]
         for dev in sorted(set(graded) & linux):
-            errs.append(f"{dev}: Linux hosts are not configured or graded by the app; check and configure IOS devices only")
+            errs.append(f"{dev}: Linux hosts are not configured or graded by the app (nor are external connectors); "
+                        "check and configure network devices only")
         if self.type == "walkthrough":
             errs.extend(self._walkthrough_errors(names))
         else:

@@ -1605,6 +1605,57 @@
       ]
     },
     {
+      "file": "35-sdwan-fabric-bringup.cmllab",
+      "sha256": "bd19a0a82120b1985e781bd28f2b47425128e72ef6b9d98b26b395c18a4b6bb5",
+      "size": 14651,
+      "kind": "lab",
+      "id": "35-sdwan-fabric-bringup",
+      "title": "Walkthrough: Catalyst SD-WAN fabric from scratch (Manager, Validator, Controller, 2 edges)",
+      "version": "1",
+      "description": "Bring up a Catalyst SD-WAN fabric in CML step by step, starting from empty SD-WAN nodes. Configure the control components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.",
+      "blueprint": [
+        "1.2.a"
+      ],
+      "nodes": 8,
+      "difficulty": 4,
+      "type": "walkthrough",
+      "ram_gb": 50.0,
+      "domain": "1.0 Architecture",
+      "track": "ENCOR",
+      "platforms": [
+        "iol"
+      ],
+      "node_types": [
+        "cat-sdwan-controller",
+        "cat-sdwan-edge",
+        "cat-sdwan-manager",
+        "cat-sdwan-validator",
+        "external_connector",
+        "iol-xe",
+        "ioll2-xe"
+      ],
+      "exams": [
+        "ENCOR 1.2",
+        "ENCOR 1.2.a",
+        "ENCOR 1.2.b",
+        "CCIE-EI 2.2",
+        "CCIE-EI 2.2.a",
+        "CCIE-EI 2.2.a.i",
+        "CCIE-EI 2.2.a.ii",
+        "CCIE-EI 2.2.a.iii",
+        "CCIE-EI 2.2.b",
+        "CCIE-EI 2.2.b.iv",
+        "CCIE-EI 2.2.b.v",
+        "CCIE-EI 2.2.c"
+      ],
+      "topics": [
+        "sdwan",
+        "tunnels",
+        "walkthrough",
+        "encor"
+      ]
+    },
+    {
       "file": "data-center.cmlcourse",
       "sha256": "b4b6068514fe63db3dde3629651bfa52a5e2c485bfcc88230b6b761c8f492fe8",
       "size": 477,

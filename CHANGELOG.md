@@ -2,7 +2,25 @@
 
 All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). Versions follow `MAJOR.MINOR.PATCH`.
 
-## [Unreleased]
+## [3.4.0] - 2026-12-11
+### Added
+- **New library walkthrough `35-sdwan-fabric-bringup` (needs app 3.4.0):** a Catalyst SD-WAN fabric from empty
+  nodes. You configure the Manager, Validator and Controller on the CLI (system IP, site ID, organization name,
+  vBond, VPN 0 / VPN 512, tunnel interfaces), build an enterprise root CA with openssl in the Manager's vshell, add
+  the controllers and sign their CSRs, load the WAN edge list, onboard two Catalyst 8000v edges (system, TLOC with
+  color biz-internet, root certificate, `vedge_cloud activate` with chassis number and token), verify OMP and BFD, and
+  ping across service VPN 10. No Smart Account needed: it uses Cisco's BSD-licensed lab serial file (organization
+  `cml-sdwan-lab-tool`). About 50 GB RAM and 24 vCPUs; needs the SD-WAN images from CML's supplemental refplat ISO.
+- **SD-WAN node definitions** for lab `definition:`: `cat-sdwan-manager`, `cat-sdwan-validator`, `cat-sdwan-controller`
+  (Viptela OS) and `cat-sdwan-edge` (C8000v in controller mode), plus CML's **`external_connector`** (one port, the
+  config names the bridge). Their day-0 configs are used verbatim (cloud-init, empty or the bridge name).
+- **Console sessions to SD-WAN devices:** Viptela OS login and `paginate false`; *Apply this step for me* uses
+  `config` ... `commit` (Viptela OS) or `config-transaction` ... `commit` (edges), and aborts the whole transaction when
+  a line or the commit is rejected; the forced new-password question at an edge's first login is answered with the
+  lab password (`C1sco-SDWAN-Lab1`); prompts are followed when a step changes the hostname.
+- Library topic **SD-WAN** (`sdwan`); RAM/vCPU estimates for the SD-WAN node types.
+### Changed
+- *Test console* no longer lists nodes that have no console (Linux hosts, external connectors).
 ### Fixed
 - **`34-isis-levels-route-leak` (pack version 2): *Check this step* failed on the point-to-point step on real IOL.**
   The check expected Circuit Id `00`, but IOS shows the local circuit number (`01`) for a point-to-point adjacency.

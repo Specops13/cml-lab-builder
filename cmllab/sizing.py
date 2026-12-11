@@ -17,9 +17,12 @@ RAM_GB = {
     "iosxrv9000": 20.0, "asav": 2.0,
     "alpine": 0.5, "desktop": 0.5, "server": 0.125, "ubuntu": 2.0,
     "unmanaged_switch": 0.0, "external_connector": 0.0,
+    # Catalyst SD-WAN (CML supplemental refplat ISO node definitions)
+    "cat-sdwan-manager": 32.0, "cat-sdwan-controller": 4.0, "cat-sdwan-validator": 2.0, "cat-sdwan-edge": 5.0,
 }
 CPUS = {"iol-xe": 1, "ioll2-xe": 1, "nxosv9000": 2, "cat8000v": 1, "csr1000v": 1, "cat9000v-uadp": 4, "cat9000v-q200": 4, "iosxrv9000": 4,
-        "iosv": 1, "iosvl2": 1, "asav": 1, "ubuntu": 1, "alpine": 1}
+        "iosv": 1, "iosvl2": 1, "asav": 1, "ubuntu": 1, "alpine": 1,
+        "cat-sdwan-manager": 10, "cat-sdwan-controller": 2, "cat-sdwan-validator": 2, "cat-sdwan-edge": 4}
 DEFAULT_HEAVY_GB = 16
 UNKNOWN_GB = 2.0
 

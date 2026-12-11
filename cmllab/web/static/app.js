@@ -1,6 +1,6 @@
 "use strict";
 /* CML Lab Builder UI - vanilla JS, no build step. */
-const APP_JS_VERSION = "3.3.10";  // must equal cmllab.__version__ (tests/test_packaging.py)
+const APP_JS_VERSION = "3.4.0";  // must equal cmllab.__version__ (tests/test_packaging.py)
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 /* links that come from data (CML, GitHub, lab files) are only ever http(s): never javascript: or data: URLs */
@@ -794,7 +794,7 @@ setInterval(renderTimer, 1000);
 // 2.1.0: "Test console" per node - opens the node's console step by step (SSH, open, prompt, login, command) and shows
 // what each stage saw plus the raw last console lines, so a failing Check/Apply can be explained.
 function consoleTestBox(l) {
-  const nodes = l.node_list || [];
+  const nodes = (l.node_list || []).filter((n) => n.os !== "linux" && n.os !== "none");   // 3.4.0: no console
   if (!nodes.length) return "";
   return `<details id="ctest-box"><summary data-help="lab.consoleTest">Test console</summary>
     <p class="muted small">Opens one node's console the way Check and Apply do and reports every stage. The lab must be built and the node booted.</p>

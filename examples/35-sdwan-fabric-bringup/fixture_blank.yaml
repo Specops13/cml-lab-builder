@@ -1,0 +1,136 @@
+# Synthesized from Cisco Catalyst SD-WAN documentation and command references - not recorded on real devices.
+# State: freshly booted lab (day-0 only: SD-WAN nodes unconfigured).
+INET:
+  show ip interface brief: "Interface              IP-Address      OK? Method Status                Protocol\n%if0%              172.16.0.254    YES TFTP   up                    up      \n%if1%              172.16.1.254    YES TFTP   up                    up      \n%if2%              172.16.2.254    YES TFTP   up                    up      \n%if3%              unassigned      YES TFTP   administratively down down    \n"
+Manager:
+  show running-config system: |
+    system
+     host-name               Manager
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    ""
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, O = Cisco, CN = Cisco Root CA M2
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, O = Cisco, CN = Cisco Root CA M2
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show interface vpn 512: "                                         IF      IF      IF                                                         TCP                                       \n              AF                         ADMIN   OPER    TRACKER  ENCAP                                     SPEED          MSS                 RX       TX       \nVPN  INTERFACE  TYPE  IP ADDRESS          STATUS  STATUS  STATUS   TYPE   PORT TYPE  MTU   HWADDR             MBPS  DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS  \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------\n"
+Validator:
+  show running-config system: |
+    system
+     host-name               Validator
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    ""
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, O = Cisco, CN = Cisco Root CA M2
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, O = Cisco, CN = Cisco Root CA M2
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show orchestrator connections: ''
+  show orchestrator valid-vedges: ''
+Controller:
+  show running-config system: |
+    system
+     host-name               Controller
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    ""
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show running-config vpn 0: |
+    vpn 0
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, O = Cisco, CN = Cisco Root CA M2
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, O = Cisco, CN = Cisco Root CA M2
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show control connections: ''
+Edge1:
+  show sdwan running-config system: |
+    system
+     overlay-id            1
+     site-id               0
+     port-offset           0
+     control-session-pps   300
+     admin-tech-on-failure
+     sp-organization-name  ""
+     organization-name     ""
+     port-hop
+     track-transport
+     track-default-gateway
+     console-baud-rate     9600
+     no on-demand enable
+     on-demand idle-timeout 10
+     vbond ztp.cisco.com port 12346
+    !
+  show sdwan control connections: ''
+  show sdwan omp peers: "R -> routes received\nI -> routes installed\nS -> routes sent\n\n                         DOMAIN    OVERLAY   SITE                                \nPEER             TYPE    ID        ID        ID        STATE    UPTIME           R/I/S      \n-------------------------------------------------------------------------------------------\n"
+  show sdwan bfd sessions: "                                      SOURCE TLOC      REMOTE TLOC                                        DST PUBLIC                      DST PUBLIC         DETECT      TX                              \nSYSTEM IP        SITE ID  STATE       COLOR            COLOR            SOURCE IP                       IP                              PORT        ENCAP  MULTIPLIER  INTERVAL(msec)  UPTIME         TRANSITIONS  \n-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n"
+  show sdwan omp routes vpn 10: |
+    % No entries found.
+  ping vrf 10 10.20.1.1 source Loopback10: |
+    % VRF 10 does not have a usable source address
+Edge2:
+  show sdwan running-config system: |
+    system
+     overlay-id            1
+     site-id               0
+     port-offset           0
+     control-session-pps   300
+     admin-tech-on-failure
+     sp-organization-name  ""
+     organization-name     ""
+     port-hop
+     track-transport
+     track-default-gateway
+     console-baud-rate     9600
+     no on-demand enable
+     on-demand idle-timeout 10
+     vbond ztp.cisco.com port 12346
+    !
+  show sdwan control connections: ''

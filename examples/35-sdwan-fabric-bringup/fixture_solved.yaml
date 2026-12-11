@@ -1,0 +1,164 @@
+# Synthesized from Cisco Catalyst SD-WAN documentation and command references - not recorded on real devices.
+# State: every step done (final state of the walkthrough).
+INET:
+  show ip interface brief: "Interface              IP-Address      OK? Method Status                Protocol\n%if0%              172.16.0.254    YES TFTP   up                    up      \n%if1%              172.16.1.254    YES TFTP   up                    up      \n%if2%              172.16.2.254    YES TFTP   up                    up      \n%if3%              unassigned      YES TFTP   administratively down down    \n"
+Manager:
+  show running-config system: |
+    system
+     host-name               Manager
+     system-ip               10.255.0.1
+     site-id                 100
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    cml-sdwan-lab-tool
+     organization-name       cml-sdwan-lab-tool
+     vbond 172.16.0.2
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show interface vpn 512: "                                         IF      IF      IF                                                         TCP                                       \n              AF                         ADMIN   OPER    TRACKER  ENCAP                                     SPEED          MSS                 RX       TX       \nVPN  INTERFACE  TYPE  IP ADDRESS          STATUS  STATUS  STATUS   TYPE   PORT TYPE  MTU   HWADDR             MBPS  DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS  \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------\n512  eth0       ipv4  192.168.11.180/24   Up      Up      NA       null   mgmt       1500  52:54:00:9a:1b:2c  1000  full    1420    0:00:31:07  8812     6104     \n"
+Validator:
+  show running-config system: |
+    system
+     host-name               Validator
+     system-ip               10.255.0.2
+     site-id                 100
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    cml-sdwan-lab-tool
+     organization-name       cml-sdwan-lab-tool
+     vbond 172.16.0.2 local vbond-only
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show orchestrator connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3                              12346 cml-sdwan-lab-tool\
+    \      default         No    up     0:00:12:40  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      default         No    up     0:00:14:02  \n"
+  show orchestrator valid-vedges: "CHASSIS NUMBER                            SERIAL NUMBER                             VALIDITY  ORG                  \n------------------------------------------------------------------------------------------------------------------\nC8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA  3A0C7E21                                  valid     cml-sdwan-lab-tool \nC8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F  3A0C7E22                                  valid     cml-sdwan-lab-tool \nC8K-707E5133-7BE8-3824-8FCF-BAEBE93DB7E0  9f1c2d0e6b7a48d0a1e5c3b2f4d6e8a1          valid     cml-sdwan-lab-tool \n"
+Controller:
+  show running-config system: |
+    system
+     host-name               Controller
+     system-ip               10.255.0.3
+     site-id                 100
+     admin-tech-on-failure
+     no vrrp-advt-with-phymac
+     sp-organization-name    cml-sdwan-lab-tool
+     organization-name       cml-sdwan-lab-tool
+     vbond 172.16.0.2
+     aaa
+      auth-order local
+      usergroup basic
+     !
+    !
+  show running-config vpn 0: |
+    vpn 0
+     interface eth1
+      ip address 172.16.0.3/24
+      ipv6 dhcp-client
+      tunnel-interface
+       encapsulation ipsec
+       allow-service sshd
+       allow-service netconf
+      !
+      no shutdown
+     !
+     ip route 0.0.0.0/0 172.16.0.254
+    !
+  show certificate root-ca-cert: |
+    Certificate:
+        Data:
+            Version: 3 (0x2)
+            Serial Number:
+                4b:1f:9e:02:7c:3a:55:10:8e:21:6d:9a:0f:42:c1:77:3e:58:12:a0
+            Signature Algorithm: sha256WithRSAEncryption
+            Issuer: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Validity
+                Not Before: Dec 11 18:40:02 2026 GMT
+                Not After : Dec  8 18:40:02 2036 GMT
+            Subject: C = US, ST = FL, L = Orlando, O = cml-sdwan-lab-tool, CN = CML-SDWAN-LAB-ROOT
+            Subject Public Key Info:
+                Public Key Algorithm: rsaEncryption
+                    Public-Key: (2048 bit)
+  show control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvbond   dtls 0.0.0.0         0          0      172.16.0.2                              12346 172.16.0.2                              12346 cml-sdwan-lab-tool\
+    \      default         No    up     0:00:12:44  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      default         No    up     0:00:12:41  \n"
+Edge1:
+  show sdwan running-config system: |
+    system
+     system-ip             10.255.0.11
+     overlay-id            1
+     site-id               10
+     port-offset           0
+     control-session-pps   300
+     admin-tech-on-failure
+     sp-organization-name  cml-sdwan-lab-tool
+     organization-name     cml-sdwan-lab-tool
+     port-hop
+     track-transport
+     track-default-gateway
+     console-baud-rate     9600
+     no on-demand enable
+     on-demand idle-timeout 10
+     vbond 172.16.0.2 port 12346
+    !
+  show sdwan control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3                              12346\
+    \ cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:11  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:10  \n"
+  show sdwan omp peers: "R -> routes received\nI -> routes installed\nS -> routes sent\n\n                         DOMAIN    OVERLAY   SITE                                \nPEER             TYPE    ID        ID        ID        STATE    UPTIME           R/I/S      \n-------------------------------------------------------------------------------------------\n10.255.0.3       vsmart  1         1         100       up       0:00:07:58       2/1/1      \n"
+  show sdwan bfd sessions: "                                      SOURCE TLOC      REMOTE TLOC                                        DST PUBLIC                      DST PUBLIC         DETECT      TX                              \nSYSTEM IP        SITE ID  STATE       COLOR            COLOR            SOURCE IP                       IP                              PORT        ENCAP  MULTIPLIER  INTERVAL(msec)  UPTIME         TRANSITIONS  \n-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n10.255.0.12      20       up          biz-internet     biz-internet     172.16.1.11                     172.16.2.12                     12346       ipsec  7           1000            0:00:05:12     0            \n"
+  show sdwan omp routes vpn 10: "Generating output, this might take time, please wait ...\nCode:\nC   -> chosen\nI   -> installed\nRed -> redistributed\nRej -> rejected\nL   -> looped\nR   -> resolved\nS   -> stale\nExt -> extranet\nInv -> invalid\nStg -> staged\nIA  -> On-demand inactive\nU   -> TLOC unresolved\nBR-R -> border-router reoriginated\nTGW-R -> transport-gateway reoriginated\nR-TGW-R -> reoriginated transport-gateway reoriginated\n\n                                                                 PATH                      ATTRIBUTE                                                       \nVPN    PREFIX              FROM PEER        ID     LABEL    STATUS    TYPE       TLOC IP          COLOR            ENCAP  PREFERENCE  \n--------------------------------------------------------------------------------------------------------------------------------------------------\n10     10.10.1.1/32        0.0.0.0          66     1003     C,Red,R   installed  10.255.0.11      biz-internet\
+    \     ipsec  -           \n10     10.20.1.1/32        10.255.0.3       1      1003     C,I,R     installed  10.255.0.12      biz-internet     ipsec  -           \n"
+  ping vrf 10 10.20.1.1 source Loopback10: "Type escape sequence to abort.\nSending 5, 100-byte ICMP Echos to 10.20.1.1, timeout is 2 seconds:\nPacket sent with a source address of 10.10.1.1 \n!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/2/3 ms\n"
+Edge2:
+  show sdwan running-config system: |
+    system
+     system-ip             10.255.0.12
+     overlay-id            1
+     site-id               20
+     port-offset           0
+     control-session-pps   300
+     admin-tech-on-failure
+     sp-organization-name  cml-sdwan-lab-tool
+     organization-name     cml-sdwan-lab-tool
+     port-hop
+     track-transport
+     track-default-gateway
+     console-baud-rate     9600
+     no on-demand enable
+     on-demand idle-timeout 10
+     vbond 172.16.0.2 port 12346
+    !
+  show sdwan control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3                              12346\
+    \ cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:11  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:10  \n"

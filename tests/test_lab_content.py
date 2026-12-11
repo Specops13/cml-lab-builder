@@ -66,6 +66,17 @@ def check_day0(lab, strict: bool) -> list[str]:
     cabled = {(e.node, e.port) for ln in lab.links for e in (ln.a, ln.b)}
     for n in lab.nodes:
         node, cfg = nodes[n.name], nodes[n.name]["configuration"]
+        os_ = platforms.node_def(n.definition).os if platforms.node_def(n.definition) else "ios"
+        if os_ == "none":                           # external connector: the bridge name only
+            continue
+        if os_ == "sdwan-edge":                     # boots unconfigured in controller mode; the lab sets the hostname
+            if cfg.strip() and f"hostname {n.name}" not in cfg:
+                bad.append(f"{n.name}: an SD-WAN edge day-0 must be empty or set hostname {n.name}")
+            continue
+        if os_ == "sdwan":                          # Viptela OS: zcloud.xml in cloud-init
+            if f"<host-name>{n.name}</host-name>" not in cfg or "<name>admin</name>" not in cfg:
+                bad.append(f"{n.name}: SD-WAN day-0 needs <host-name>{n.name}</host-name> and the admin user")
+            continue
         if not (cfg.strip() and (f"hostname {n.name}\n" in cfg or f"\nhostname: {n.name}\n" in cfg)):   # IOS / cloud-init
             bad.append(f"{n.name}: no day-0 hostname")
         if "%if" in cfg:
@@ -105,7 +116,13 @@ def test_library_lab(src: Path):
     assert rep.ok, rep.errors
     assert rep.results and all(r["solution_pct"] == 100.0 for r in rep.results), rep.results
     assert all(r["blank_pct"] < 100 for r in rep.results), rep.results
-    assert {r["mode"] for r in rep.results} == {"config", "live"}, "live checks need fixtures (fixture_solved.yaml)"
+    # live checks need fixtures (fixture_solved.yaml); config results whenever the lab has config checks (3.4.0: SD-WAN
+    # labs have none - CML cannot extract a Viptela OS config, and extracting an edge's would replace its day-0 file)
+    want = {"live"} | ({"config"} if lab.checks_for("config") else set())
+    assert {r["mode"] for r in rep.results} == want, "live checks need fixtures (fixture_solved.yaml)"
+    assert lab.checks_for("config") or any(platforms.node_def(n.definition) and platforms.node_def(n.definition).os
+                                           in ("sdwan", "sdwan-edge") for n in lab.nodes), \
+        "only SD-WAN labs may skip config checks"
     assert not [w for w in rep.warnings if w.startswith("no exam objectives")]
     tags = objectives.lab_tags(lab)
     assert tags and not [t for t in tags if objectives.problem(t)]
@@ -170,10 +187,11 @@ def _challenge(lab, sol):
 
 def _walkthrough(lab, pack):
     assert lab.solution_summary.strip() and not lab.checks and not lab.faults
-    nxos = {n.name for n in lab.nodes if n.definition == "nxosv9000"}
+    os_of = {n.name: platforms.node_def(n.definition).os if platforms.node_def(n.definition) else "ios" for n in lab.nodes}
+    nxos = {n for n, o in os_of.items() if o == "nxos"}
     for st in lab.steps:
         for dev, cfg in st.config.items():
-            script = config_script(cfg, "nxos" if dev in nxos else "ios")
+            script = config_script(cfg, os_of[dev])
             assert script and "exit-address-family" not in script, (st.id, dev)
             if dev in nxos:
                 assert not re.search(r"Ethernet0/|GigabitEthernet", cfg), (st.id, dev)

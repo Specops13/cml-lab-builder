@@ -26,6 +26,7 @@ TOPICS: list[tuple[str, str, str]] = [
     ("tunnels", "GRE / IPsec", "VPN & overlays"),
     ("mpls", "MPLS", "VPN & overlays"),
     ("evpn-vxlan", "EVPN / VXLAN", "VPN & overlays"),
+    ("sdwan", "SD-WAN", "VPN & overlays"),
     ("data-center", "Data center", "VPN & overlays"),
     ("security", "Security", "Security & operations"),
     ("qos", "QoS", "Security & operations"),
@@ -47,16 +48,18 @@ _ALIASES = {lbl.lower(): t for t, lbl, _ in TOPICS} | {
     "vxlan": "evpn-vxlan", "datacenter": "data-center", "redistribution": "routing-policy", "pbr": "routing-policy",
     "ipsec": "tunnels", "gre": "tunnels", "dmvpn": "tunnels", "nhrp": "tunnels", "dhcp": "ip-services",
     "dhcpv6": "ipv6", "slaac": "ipv6", "copp": "security", "aaa": "security", "urpf": "security",
-    "monitoring": "assurance", "assurance": "assurance", "nat": "ip-services", "is-is": "isis"}
+    "monitoring": "assurance", "assurance": "assurance", "nat": "ip-services", "is-is": "isis",
+    "sd-wan": "sdwan"}
 
 # ENCOR 350-401 blueprint items -> topic (the longest matching prefix wins)
 BLUEPRINT = {"1.5": "qos", "1.1.a": "data-center", "2.2.a": "vrf", "2.2.b": "tunnels", "2.2": "mpls", "2.3": "evpn-vxlan",
              "3.1": "switching", "3.2.a": "eigrp", "3.2.b": "ospf", "3.2.c": "bgp", "3.2.d": "routing-policy",
-             "3.3.a": "ip-services", "3.3.b": "ip-services", "3.3.c": "fhrp", "3.3.d": "multicast", "4": "assurance",
+             "1.2": "sdwan", "3.3.a": "ip-services", "3.3.b": "ip-services", "3.3.c": "fhrp", "3.3.d": "multicast", "4": "assurance",
              "5": "security", "6": "automation"}
 
 KEYWORDS: list[tuple[str, str]] = [   # (regex on id/title/summary/domain, topic)
     (r"\bospf", "ospf"), (r"\beigrp", "eigrp"), (r"\bbgp|\bebgp|\bibgp", "bgp"), (r"\bisis\b|\bis[- ]is\b", "isis"),
+    (r"\bsd[- ]?wan\b|\bviptela\b", "sdwan"),
     (r"redistribut|\bpbr\b|policy[- ]based|route[- ]map", "routing-policy"),
     (r"\bipv6|dhcpv6|\bslaac", "ipv6"),
     (r"\bvlans?\b|\bstp\b|spanning|trunk|etherchannel|\blacp\b|\bpagp\b|\bswitch", "switching"),

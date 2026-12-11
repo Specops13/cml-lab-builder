@@ -1,0 +1,892 @@
+id: 35-sdwan-fabric-bringup
+type: walkthrough
+title: 'Walkthrough: Catalyst SD-WAN fabric from scratch (Manager, Validator, Controller, 2 edges)'
+track: ENCOR
+blueprint:
+- 1.2.a
+domain: 1.0 Architecture
+difficulty: 4
+platforms:
+- iol
+ram_gb: 50
+summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from empty SD-WAN nodes. Configure the control
+  components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
+  Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
+author: CML Lab Builder
+version: '1'
+nodes:
+- name: Manager
+  kind: router
+  definition: cat-sdwan-manager
+  x: -300
+  y: -200
+  config: |
+    #cloud-config
+    # SD-WAN Manager day-0: personality, data disk and the admin login only. You do the rest (step 2).
+    fs_setup:
+    - device: "/dev/vdb"
+      partition: "none"
+      filesystem: "ext4"
+    mounts:
+    - [ vdb, /opt/data ]
+    write_files:
+    - path: /etc/default/personality
+      content: "vmanage\n"
+    - path: /etc/default/inited
+      content: "1\n"
+    - path: /etc/confd/init/zcloud.xml
+      content: |
+        <config xmlns="http://tail-f.com/ns/config/1.0">
+          <system xmlns="http://viptela.com/system">
+            <personality>vmanage</personality>
+            <device-model>vmanage</device-model>
+            <host-name>Manager</host-name>
+            <aaa>
+              <user>
+                <name>admin</name>
+                <password>$6$cmllabsdwan2026$L0ijHJpHxav6VDxXmvTLqcE2klBcRHmemULA8lQwk7NKcEQ7vhk5lW80Fc1JksMPlKyMCDqTgYcanySAeGi5G/</password>
+                <last-password-change-time>2026-12-01T00:00:00.000+00:00</last-password-change-time>
+                <group>netadmin</group>
+              </user>
+            </aaa>
+          </system>
+        </config>
+- name: Validator
+  kind: router
+  definition: cat-sdwan-validator
+  x: -100
+  y: -200
+  config: |
+    #cloud-config
+    # SD-WAN Validator day-0: personality and the admin login only. You do the rest (step 2).
+    write_files:
+    - path: /etc/default/inited
+      content: "1\n"
+    - path: /etc/confd/init/zcloud.xml
+      content: |
+        <config xmlns="http://tail-f.com/ns/config/1.0">
+          <system xmlns="http://viptela.com/system">
+            <personality>vedge</personality>
+            <device-model>vedge-cloud</device-model>
+            <host-name>Validator</host-name>
+            <aaa>
+              <user>
+                <name>admin</name>
+                <password>$6$cmllabsdwan2026$L0ijHJpHxav6VDxXmvTLqcE2klBcRHmemULA8lQwk7NKcEQ7vhk5lW80Fc1JksMPlKyMCDqTgYcanySAeGi5G/</password>
+                <group>netadmin</group>
+              </user>
+            </aaa>
+          </system>
+        </config>
+- name: Controller
+  kind: router
+  definition: cat-sdwan-controller
+  x: 100
+  y: -200
+  config: |
+    #cloud-config
+    # SD-WAN Controller day-0: personality and the admin login only. You do the rest (step 2).
+    write_files:
+    - path: /etc/default/personality
+      content: "vsmart\n"
+    - path: /etc/default/inited
+      content: "1\n"
+    - path: /etc/confd/init/zcloud.xml
+      content: |
+        <config xmlns="http://tail-f.com/ns/config/1.0">
+          <system xmlns="http://viptela.com/system">
+            <personality>vsmart</personality>
+            <device-model>vsmart</device-model>
+            <host-name>Controller</host-name>
+            <aaa>
+              <user>
+                <name>admin</name>
+                <password>$6$cmllabsdwan2026$L0ijHJpHxav6VDxXmvTLqcE2klBcRHmemULA8lQwk7NKcEQ7vhk5lW80Fc1JksMPlKyMCDqTgYcanySAeGi5G/</password>
+                <group>netadmin</group>
+              </user>
+            </aaa>
+          </system>
+        </config>
+- name: SW-DC
+  kind: switch
+  x: -100
+  y: -60
+  config: |
+    ! Data-center segment for the control components (VPN 0 transport, 172.16.0.0/24). Access VLAN 1, no config needed.
+    interface %if0%
+     description to Manager eth1
+    interface %if1%
+     description to Validator ge0/0
+    interface %if2%
+     description to Controller eth1
+    interface %if3%
+     description to INET Et0/0
+- name: INET
+  kind: router
+  x: -100
+  y: 80
+  config: |
+    ! The "Internet": routes between the data center and the two branch transport subnets. Pre-built, not part of SD-WAN.
+    interface %if0%
+     description to SW-DC (controllers, 172.16.0.0/24)
+     ip address 172.16.0.254 255.255.255.0
+     no shutdown
+    interface %if1%
+     description to Edge1 Gi1 (branch 1 transport)
+     ip address 172.16.1.254 255.255.255.0
+     no shutdown
+    interface %if2%
+     description to Edge2 Gi1 (branch 2 transport)
+     ip address 172.16.2.254 255.255.255.0
+     no shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+- name: Edge1
+  kind: router
+  definition: cat-sdwan-edge
+  x: -250
+  y: 220
+  config: ''
+- name: Edge2
+  kind: router
+  definition: cat-sdwan-edge
+  x: 50
+  y: 220
+  config: ''
+- name: LAN
+  kind: router
+  definition: external_connector
+  x: -500
+  y: -200
+  config: System Bridge
+links:
+- a:
+    node: LAN
+    port: 0
+  b:
+    node: Manager
+    port: 0
+- a:
+    node: Manager
+    port: 1
+  b:
+    node: SW-DC
+    port: 0
+- a:
+    node: Validator
+    port: 0
+  b:
+    node: SW-DC
+    port: 1
+- a:
+    node: Controller
+    port: 1
+  b:
+    node: SW-DC
+    port: 2
+- a:
+    node: INET
+    port: 0
+  b:
+    node: SW-DC
+    port: 3
+- a:
+    node: INET
+    port: 1
+  b:
+    node: Edge1
+    port: 0
+- a:
+    node: INET
+    port: 2
+  b:
+    node: Edge2
+    port: 0
+task: |
+  ## Catalyst SD-WAN fabric from scratch
+
+  You build a complete Catalyst SD-WAN fabric: the three **control components** and two **WAN edges** that form
+  IPsec tunnels across an "Internet" router and carry a service VPN between two branches.
+
+  ```
+        your LAN (System Bridge) -- eth0 [Manager]          [Validator]          [Controller]
+                                          eth1 |               ge0/0 |              eth1 |
+                                               +--------------- SW-DC ---------------------+
+                                                                  |
+                                                         Et0/0 [INET] (pre-built)
+                                                    Et0/1 /              \ Et0/2
+                                            Gi1 [Edge1] site 10      Gi1 [Edge2] site 20
+  ```
+
+  | Device | Role (old name) | System IP | Site | VPN 0 transport |
+  |---|---|---|---|---|
+  | Manager | management plane (vManage) | 10.255.0.1 | 100 | eth1 172.16.0.1/24 (VPN 512: eth0, DHCP from your LAN) |
+  | Validator | orchestration plane (vBond) | 10.255.0.2 | 100 | ge0/0 172.16.0.2/24 |
+  | Controller | control plane (vSmart) | 10.255.0.3 | 100 | eth1 172.16.0.3/24 |
+  | Edge1 | WAN edge (C8000v, controller mode) | 10.255.0.11 | 10 | Gi1 172.16.1.11/24, gw .254 |
+  | Edge2 | WAN edge (C8000v, controller mode) | 10.255.0.12 | 20 | Gi1 172.16.2.12/24, gw .254 |
+
+  **Organization name:** `cml-sdwan-lab-tool`. It must be exactly this, because the signed WAN edge list you upload
+  in step 6 (Cisco's own lab serial file) belongs to that organization. **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every
+  SD-WAN node. The edges ask you to change the default admin/admin at their first login: the app types this password
+  for you when it opens an edge.
+
+  **Before you start:** the CML server needs the Catalyst SD-WAN images from CML's **supplemental reference-platform
+  ISO** (node definitions `cat-sdwan-manager`, `-validator`, `-controller`, `-edge`), about **50 GB RAM and 24 vCPUs**
+  for the whole lab, and a **System Bridge** (bridge0) on your LAN so you can reach the Manager GUI. No Cisco Smart
+  Account is needed. Manager takes 20-40 minutes to boot the first time, and the edges about 10 minutes.
+
+  Most of this lab happens on the device CLIs and in the Manager GUI. The app checks every step over the consoles.
+  *Apply this step for me* only does the CLI configuration in steps 2, 7, 8 and 10; the GUI and `request` commands are
+  always yours.
+steps:
+- id: baseline
+  title: 'Baseline: the transport network'
+  explain: |
+    The INET router stands in for the Internet. It routes between the data-center segment (172.16.0.0/24, through
+    SW-DC) and the two branch transport subnets (172.16.1.0/24 and 172.16.2.0/24). Every SD-WAN device gets a
+    default route to it, and the control and data planes run on top of that.
+
+    Wait until every node shows a green check in CML. The SD-WAN Manager is the slow one: its first boot formats its
+    data disk and starts its services, which takes 20-40 minutes. Log in to a control component's console with
+    `admin` / `C1sco-SDWAN-Lab1`.
+  verify:
+  - device: INET
+    command: show ip interface brief
+    expect: Et0/0, Et0/1 and Et0/2 up/up with 172.16.0.254, 172.16.1.254 and 172.16.2.254.
+  checks:
+  - id: inet-interfaces
+    description: INET has its three transport interfaces up
+    device: INET
+    command: show ip interface brief
+    match:
+    - ^%if0%\s+172\.16\.0\.254\s+YES\s+\S+\s+up\s+up
+    - ^%if1%\s+172\.16\.1\.254\s+YES\s+\S+\s+up\s+up
+    - ^%if2%\s+172\.16\.2\.254\s+YES\s+\S+\s+up\s+up
+    hint: Wait for INET to boot; its addresses are in the day-0 config.
+- id: control-cli
+  title: 'Manager, Validator, Controller: system and VPN 0 on the CLI'
+  explain: |
+    Every SD-WAN device needs the same **system** identity before it can join the fabric:
+    - **system-ip**: an IPv4-formatted ID (not routed, not on an interface). It names the device in OMP, BFD and
+      the GUI.
+    - **site-id**: devices at the same site share it. Here, the data center is 100 and the branches are 10 and 20.
+    - **organization-name**: must match on every device and in every certificate.
+    - **vbond**: the Validator's address. Every device contacts the Validator first, and the Validator tells it where
+      the Manager and Controllers are.
+
+    **VPN 0** is the transport VPN: the interface that faces the underlay, its default route, and a
+    **tunnel-interface** that makes it a TLOC (an SD-WAN transport endpoint) carrying the DTLS control connections.
+    **VPN 512** is out-of-band management: here, the Manager's eth0 gets an address from your LAN through the
+    System Bridge, so you can open its GUI.
+
+    The Validator says `vbond 172.16.0.2 local vbond-only`: *local* makes this device the Validator, and *vbond-only*
+    stops it from also acting as an edge.
+
+    Viptela OS has a commit-based CLI: `config`, the lines, then `commit and-quit`. Nothing takes effect until the
+    commit. Manager:
+
+    ```
+    config
+    system
+     host-name Manager
+     system-ip 10.255.0.1
+     site-id 100
+     organization-name cml-sdwan-lab-tool
+     vbond 172.16.0.2
+    vpn 0
+     interface eth1
+      ip address 172.16.0.1/24
+      tunnel-interface
+       encapsulation ipsec
+       allow-service sshd
+       allow-service netconf
+      no shutdown
+     ip route 0.0.0.0/0 172.16.0.254
+    vpn 512
+     interface eth0
+      ip dhcp-client
+      no shutdown
+    commit and-quit
+    ```
+
+    The Validator and the Controller follow the same pattern with their own addresses. The Validator uses `ge0/0`
+    (its eth0 is VPN 512, left unused here) with `allow-service all`. Check reachability with
+    `ping vpn 0 172.16.0.254` on each (Ctrl-C stops it).
+  config:
+    Manager: |
+      system
+       host-name Manager
+       system-ip 10.255.0.1
+       site-id 100
+       organization-name cml-sdwan-lab-tool
+       vbond 172.16.0.2
+      vpn 0
+       interface eth1
+        ip address 172.16.0.1/24
+        tunnel-interface
+         encapsulation ipsec
+         allow-service sshd
+         allow-service netconf
+        no shutdown
+       ip route 0.0.0.0/0 172.16.0.254
+      vpn 512
+       interface eth0
+        ip dhcp-client
+        no shutdown
+    Validator: |
+      system
+       host-name Validator
+       system-ip 10.255.0.2
+       site-id 100
+       organization-name cml-sdwan-lab-tool
+       vbond 172.16.0.2 local vbond-only
+      vpn 0
+       interface ge0/0
+        ip address 172.16.0.2/24
+        tunnel-interface
+         encapsulation ipsec
+         allow-service all
+        no shutdown
+       ip route 0.0.0.0/0 172.16.0.254
+    Controller: |
+      system
+       host-name Controller
+       system-ip 10.255.0.3
+       site-id 100
+       organization-name cml-sdwan-lab-tool
+       vbond 172.16.0.2
+      vpn 0
+       interface eth1
+        ip address 172.16.0.3/24
+        tunnel-interface
+         encapsulation ipsec
+         allow-service sshd
+         allow-service netconf
+        no shutdown
+       ip route 0.0.0.0/0 172.16.0.254
+  verify:
+  - device: Manager
+    command: show running-config system
+    expect: system-ip 10.255.0.1, site-id 100, organization-name cml-sdwan-lab-tool, vbond 172.16.0.2.
+  - device: Validator
+    command: show running-config system
+    expect: vbond 172.16.0.2 local vbond-only.
+  - device: Manager
+    command: show interface vpn 512
+    expect: eth0 Up with an address from your LAN (DHCP). That is where the GUI is (step 4).
+  checks:
+  - id: manager-system
+    description: Manager has its system identity and VPN 0 address
+    device: Manager
+    command: show running-config system
+    match:
+    - ^\s*system-ip\s+10\.255\.0\.1\s*$
+    - ^\s*site-id\s+100\s*$
+    - ^\s*organization-name\s+"?cml-sdwan-lab-tool"?\s*$
+    - ^\s*vbond\s+172\.16\.0\.2\s*$
+    hint: config / system / system-ip 10.255.0.1 / site-id 100 / organization-name cml-sdwan-lab-tool / vbond 172.16.0.2 / commit and-quit
+  - id: validator-system
+    description: Validator is the local vBond with system-ip 10.255.0.2
+    device: Validator
+    command: show running-config system
+    match:
+    - ^\s*system-ip\s+10\.255\.0\.2\s*$
+    - ^\s*organization-name\s+"?cml-sdwan-lab-tool"?\s*$
+    - ^\s*vbond\s+172\.16\.0\.2\s+local\s+vbond-only\s*$
+    hint: The Validator needs vbond 172.16.0.2 local vbond-only (its own address, marked local).
+  - id: controller-system
+    description: Controller has system-ip 10.255.0.3 and points at the Validator
+    device: Controller
+    command: show running-config system
+    match:
+    - ^\s*system-ip\s+10\.255\.0\.3\s*$
+    - ^\s*organization-name\s+"?cml-sdwan-lab-tool"?\s*$
+    - ^\s*vbond\s+172\.16\.0\.2\s*$
+    hint: Same system block as the Manager with system-ip 10.255.0.3, then commit and-quit.
+  - id: controller-vpn0
+    description: Controller's VPN 0 interface eth1 is 172.16.0.3/24 with a tunnel interface
+    device: Controller
+    command: show running-config vpn 0
+    match:
+    - ^\s*interface eth1\s*$
+    - ^\s*ip address 172\.16\.0\.3/24\s*$
+    - ^\s*tunnel-interface\s*$
+    hint: vpn 0 / interface eth1 / ip address 172.16.0.3/24 / tunnel-interface / no shutdown
+- id: root-ca
+  title: 'Enterprise root CA on the Manager, root certificate on all three'
+  explain: |
+    Every control connection is DTLS (or TLS), and both ends authenticate with certificates. They trust a **root
+    CA**, and every device must hold the same root certificate. Production uses Cisco PKI (it needs a Smart Account)
+    or your enterprise CA. In this lab you make a small **enterprise root CA** with openssl in the Manager's Linux
+    shell (`vshell`). The CA's organization is the SD-WAN organization name.
+
+    On the **Manager**:
+
+    ```
+    vshell
+    openssl genrsa -out ROOTCA.key 2048
+    openssl req -x509 -new -nodes -key ROOTCA.key -sha256 -days 3650 -subj "/C=US/ST=FL/L=Orlando/O=cml-sdwan-lab-tool/CN=CML-SDWAN-LAB-ROOT" -out ROOTCA.pem
+    cat ROOTCA.pem
+    exit
+    request root-cert-chain install /home/admin/ROOTCA.pem
+    ```
+
+    Keep the `cat ROOTCA.pem` output (from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), because you
+    paste it into the GUI in step 4. On the **Validator** and the **Controller**, fetch the file over VPN 0 with SCP
+    and install it. Answer `yes` to the host key question and give the admin password:
+
+    ```
+    request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
+    ```
+
+    `ROOTCA.key` never leaves the Manager: whoever holds it can sign a certificate the whole fabric trusts.
+  verify:
+  - device: Validator
+    command: show certificate root-ca-cert
+    expect: 'A certificate whose Subject and Issuer are O=cml-sdwan-lab-tool, CN=CML-SDWAN-LAB-ROOT.'
+  - device: Controller
+    command: show certificate root-ca-cert
+    expect: The same root certificate.
+  checks:
+  - id: manager-root
+    description: Manager has the lab root CA installed
+    device: Manager
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: In vshell create ROOTCA.pem, exit, then request root-cert-chain install /home/admin/ROOTCA.pem
+  - id: validator-root
+    description: Validator has the lab root CA installed
+    device: Validator
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
+  - id: controller-root
+    description: Controller has the lab root CA installed
+    device: Controller
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
+- id: manager-gui
+  title: 'Manager GUI: organization, Validator and certificate authorities'
+  explain: |
+    Find the Manager's VPN 512 address with `show interface vpn 512` (eth0) and open `https://<that address>` in
+    your browser. Accept the self-signed certificate warning and log in as `admin` / `C1sco-SDWAN-Lab1`. The GUI can
+    take several minutes after boot before it answers. Then go to **Administration > Settings**. Labels and
+    grouping vary a little between releases; 20.12 and later group them under *System* and *Certificates*.
+
+    - **Organization Name:** shows `cml-sdwan-lab-tool` (from the CLI). Confirm it if asked.
+    - **Validator:** `172.16.0.2`, port `12346`.
+    - **Controller Certificate Authorization:** **Enterprise Root Certificate**. Paste the whole `ROOTCA.pem` and
+      save. The Manager now signs nothing itself for controllers: it creates CSRs, and you sign them with your CA
+      (step 5).
+    - **WAN Edge Cloud Certificate Authorization:** **Automated** (Manager-signed). Virtual edges such as the
+      Catalyst 8000v get their certificates from the Manager automatically when they join (steps 7 and 8).
+
+    Nothing to configure on the CLI in this step. The check confirms that the GUI's address is there.
+  verify:
+  - device: Manager
+    command: show interface vpn 512
+    expect: eth0 in VPN 512, admin and oper Up, with an IPv4 address from your LAN.
+  checks:
+  - id: manager-vpn512
+    description: Manager's VPN 512 interface (GUI access) has an address and is up
+    device: Manager
+    command: show interface vpn 512
+    match:
+    - ^\s*512\s+eth0\s+ipv4\s+\d+\.\d+\.\d+\.\d+/\d+\s+Up\s+Up
+    hint: vpn 512 / interface eth0 / ip dhcp-client / no shutdown on the Manager; the LAN connector must be on a bridge with DHCP.
+- id: control-certs
+  title: 'Add the Validator and Controller, sign the three certificates'
+  explain: |
+    **Add the control components** in **Configuration > Devices > Control Components** (older releases:
+    *Configuration > Devices > Controllers*) with **Add Validator** and **Add Controller**:
+    - Validator: `172.16.0.2`, admin / `C1sco-SDWAN-Lab1`, tick **Generate CSR**.
+    - Controller: `172.16.0.3`, same login, protocol DTLS, tick **Generate CSR**.
+
+    The Manager reaches them over VPN 0 with NETCONF/SSH. That is what `allow-service sshd` and `netconf` were for.
+
+    **Generate the Manager's own CSR** in **Configuration > Certificates > Control Components**: on the Manager's
+    row, choose *Generate CSR*.
+
+    **Sign each CSR** (Manager, Validator, Controller): on the device's row choose *View CSR* and copy it. In the
+    Manager's `vshell`, save it to a file and sign it with your root CA:
+
+    ```
+    vshell
+    cat > validator.csr          # paste the CSR, then press Enter and Ctrl-D
+    openssl x509 -req -in validator.csr -CA ROOTCA.pem -CAkey ROOTCA.key -CAcreateserial -out validator.crt -days 2000 -sha256
+    cat validator.crt
+    ```
+
+    Back in the GUI, **Install Certificate** (top right of the Certificates page) and paste the `.crt`. Repeat for
+    `manager.csr` and `controller.csr`. Once a device has its certificate, its **control connections** come up: the
+    Controller and the Manager build permanent DTLS sessions to the Validator and to each other.
+
+    Troubleshooting with `show control connections-history` (local and remote error codes): *CRTVERFL* means the
+    certificate could not be verified (wrong root, or the root is not installed). *CTORGNMMIS* means the organization
+    names differ. *SERNTPRES* means the serial number is not in the allowed list.
+  verify:
+  - device: Validator
+    command: show orchestrator connections
+    expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1, both `up`.'
+  - device: Controller
+    command: show control connections
+    expect: '`vbond` 172.16.0.2 and `vmanage` 10.255.0.1, both `up`.'
+  - device: Manager
+    command: show control connections
+    expect: '`vsmart` 10.255.0.3 (and `vbond`), `up`.'
+  checks:
+  - id: validator-orchestrates
+    description: Validator sees the Controller and the Manager (DTLS up)
+    device: Validator
+    command: show orchestrator connections
+    match:
+    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    hint: Each device needs an installed certificate signed by your root CA; check show control connections-history.
+  - id: controller-connections
+    description: Controller has control connections to the Validator and the Manager
+    device: Controller
+    command: show control connections
+    match:
+    - ^\s*vbond\s+dtls\s+\S+\s.*\bup\b
+    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    hint: Install the Controller's signed certificate (Configuration > Certificates > Install Certificate).
+- id: wan-edge-list
+  title: 'Upload the WAN edge list (serial file)'
+  explain: |
+    The fabric only admits edges whose chassis and serial numbers are on the **authorized WAN edge list**. The
+    Validator refuses any other edge. The list is a file signed by Cisco: normally you download it from the Plug and
+    Play portal (needs a Smart Account) or sync it from your Smart Account.
+
+    This lab uses **Cisco's own lab serial file** from the *SD-WAN Lab Deployment Tool* (BSD license, organization
+    `cml-sdwan-lab-tool`, 30 Catalyst 8000v chassis):
+    `https://github.com/cisco-open/sdwan-lab-deployment-tool/raw/main/src/catalyst_sdwan_lab/data/serial_files/serialFile.viptela`
+
+    Download it, then in the GUI **Configuration > Devices > WAN Edge List > Upload WAN Edge List**, choose the
+    file, tick **Validate the uploaded WAN Edge List and send to controllers**, and upload. The list now shows 30
+    C8000V rows. Each has a **chassis number** and a one-time **token** (the *Serial No./Token* column). Edge1 uses
+    the first chassis and Edge2 the second:
+
+    | Edge | Chassis number |
+    |---|---|
+    | Edge1 | `C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA` |
+    | Edge2 | `C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F` |
+
+    *Send to Controllers* pushes the list to the Validator (`show orchestrator valid-vedges`) and to the Controller
+    (`show control valid-vedges`).
+  verify:
+  - device: Validator
+    command: show orchestrator valid-vedges
+    expect: The C8K-... chassis numbers from the file, validity valid, organization cml-sdwan-lab-tool.
+  - device: Controller
+    command: show control valid-vedges
+    expect: The same chassis numbers.
+  checks:
+  - id: validator-valid-edges
+    description: Validator has the two edges' chassis numbers in its allowed list
+    device: Validator
+    command: show orchestrator valid-vedges
+    match:
+    - C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA
+    - C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F
+    hint: Upload serialFile.viptela with "Validate ... and send to controllers" ticked; the organization name must be cml-sdwan-lab-tool.
+- id: edge1-onboard
+  title: 'Edge1: system, transport, root certificate and activation'
+  explain: |
+    The edges are Catalyst 8000v routers in **controller mode**: IOS XE with SD-WAN, where the configuration is
+    committed in a transaction (`config-transaction` ... `commit`), as on the control components. Log in to Edge1's
+    console: `admin` / `admin`, then set the new password `C1sco-SDWAN-Lab1` when asked.
+
+    **System and transport.** The transport interface is GigabitEthernet1. `Tunnel1` (tunnel mode sdwan) plus the
+    `sdwan interface ... tunnel-interface` block make Gi1 a **TLOC** with the color `biz-internet`. *allow-service
+    all* is lab-friendly: production keeps it to what is needed.
+
+    ```
+    config-transaction
+    hostname Edge1
+    system
+     system-ip 10.255.0.11
+     site-id 10
+     organization-name cml-sdwan-lab-tool
+     vbond 172.16.0.2
+    interface GigabitEthernet1
+     ip address 172.16.1.11 255.255.255.0
+     no shutdown
+    ip route 0.0.0.0 0.0.0.0 172.16.1.254
+    interface Tunnel1
+     ip unnumbered GigabitEthernet1
+     tunnel source GigabitEthernet1
+     tunnel mode sdwan
+     no shutdown
+    sdwan
+     interface GigabitEthernet1
+      tunnel-interface
+       encapsulation ipsec
+       color biz-internet
+       allow-service all
+    commit
+    end
+    ```
+
+    **Root certificate and activation** (exec mode, not part of the commit). Copy the root certificate from the
+    Manager, install it, then activate the edge with **its chassis number and the token** from the WAN Edge List:
+
+    ```
+    copy scp://admin@172.16.0.1/ROOTCA.pem bootflash:ROOTCA.pem
+    request platform software sdwan root-cert-chain install bootflash:ROOTCA.pem
+    request platform software sdwan vedge_cloud activate chassis-number C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA token <token>
+    ```
+
+    The edge contacts the Validator, proves its identity with the token, gets a certificate signed by the Manager
+    (Automated), and builds DTLS sessions to the Controller and the Manager. The Validator connection is then torn
+    down: edges only use it to find the others. The token is one-time: after activation the row in the WAN Edge
+    List shows the device's certificate serial instead.
+  config:
+    Edge1: |
+      hostname Edge1
+      system
+       system-ip 10.255.0.11
+       site-id 10
+       organization-name cml-sdwan-lab-tool
+       vbond 172.16.0.2
+      interface GigabitEthernet1
+       ip address 172.16.1.11 255.255.255.0
+       no shutdown
+      ip route 0.0.0.0 0.0.0.0 172.16.1.254
+      interface Tunnel1
+       ip unnumbered GigabitEthernet1
+       tunnel source GigabitEthernet1
+       tunnel mode sdwan
+       no shutdown
+      sdwan
+       interface GigabitEthernet1
+        tunnel-interface
+         encapsulation ipsec
+         color biz-internet
+         allow-service all
+  verify:
+  - device: Edge1
+    command: show sdwan control local-properties
+    expect: organization-name cml-sdwan-lab-tool, certificate-status Installed, chassis-num the C8K-E5FA... number.
+  - device: Edge1
+    command: show sdwan control connections
+    expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up over color biz-internet.'
+  checks:
+  - id: edge1-system
+    description: Edge1 has its system identity
+    device: Edge1
+    command: show sdwan running-config system
+    match:
+    - system-ip\s+10\.255\.0\.11\b
+    - site-id\s+10\b
+    - organization-name\s+"?cml-sdwan-lab-tool"?
+    - vbond\s+172\.16\.0\.2\b
+    hint: config-transaction / system / system-ip 10.255.0.11 / site-id 10 / organization-name cml-sdwan-lab-tool / vbond 172.16.0.2 / commit
+  - id: edge1-control
+    description: Edge1 has control connections to the Controller and the Manager
+    device: Edge1
+    command: show sdwan control connections
+    match:
+    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    hint: Install the root certificate, then activate with the chassis number and token of Edge1's row in the WAN Edge List.
+- id: edge2-onboard
+  title: 'Edge2: the same at the second branch'
+  explain: |
+    Edge2 is the second branch: site 20, system-ip 10.255.0.12, transport 172.16.2.12/24 via 172.16.2.254. It uses
+    the **second** chassis number of the list (`C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F`) and that row's token. A
+    chassis number can only be used by one edge.
+
+    ```
+    copy scp://admin@172.16.0.1/ROOTCA.pem bootflash:ROOTCA.pem
+    request platform software sdwan root-cert-chain install bootflash:ROOTCA.pem
+    request platform software sdwan vedge_cloud activate chassis-number C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F token <token>
+    ```
+
+    In the GUI, **Monitor > Devices** now lists both edges as reachable, with their site IDs.
+  config:
+    Edge2: |
+      hostname Edge2
+      system
+       system-ip 10.255.0.12
+       site-id 20
+       organization-name cml-sdwan-lab-tool
+       vbond 172.16.0.2
+      interface GigabitEthernet1
+       ip address 172.16.2.12 255.255.255.0
+       no shutdown
+      ip route 0.0.0.0 0.0.0.0 172.16.2.254
+      interface Tunnel1
+       ip unnumbered GigabitEthernet1
+       tunnel source GigabitEthernet1
+       tunnel mode sdwan
+       no shutdown
+      sdwan
+       interface GigabitEthernet1
+        tunnel-interface
+         encapsulation ipsec
+         color biz-internet
+         allow-service all
+  verify:
+  - device: Edge2
+    command: show sdwan control connections
+    expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up.'
+  checks:
+  - id: edge2-system
+    description: Edge2 has its system identity
+    device: Edge2
+    command: show sdwan running-config system
+    match:
+    - system-ip\s+10\.255\.0\.12\b
+    - site-id\s+20\b
+    hint: system-ip 10.255.0.12, site-id 20, organization-name cml-sdwan-lab-tool, vbond 172.16.0.2
+  - id: edge2-control
+    description: Edge2 has control connections to the Controller and the Manager
+    device: Edge2
+    command: show sdwan control connections
+    match:
+    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    hint: Use the second chassis number and its own token; check show sdwan control connection-history.
+- id: overlay
+  title: 'The overlay: OMP peering and BFD between the edges'
+  explain: |
+    Two protocols run the overlay, both visible from the edges:
+
+    - **OMP** (Overlay Management Protocol) runs over the DTLS connection between each edge and the **Controller**.
+      Edges send it their TLOCs (system-ip + color + encapsulation), service routes and keys. The Controller
+      reflects them to the other edges (and applies policy). Edges never peer with each other for routing.
+    - **IPsec data-plane tunnels** are built directly edge to edge from the TLOCs learned via OMP, and **BFD** runs
+      inside each tunnel to detect failures and measure loss, latency and jitter (used by application-aware
+      routing).
+
+    Nothing to configure. On Edge1:
+    - `show sdwan omp peers`: the Controller 10.255.0.3, type vsmart, state up.
+    - `show sdwan omp tlocs`: its own TLOC and Edge2's (10.255.0.12, biz-internet, ipsec).
+    - `show sdwan bfd sessions`: a session to 10.255.0.12, site 20, state up.
+  verify:
+  - device: Edge1
+    command: show sdwan omp peers
+    expect: 10.255.0.3 vsmart, domain 1, site 100, state up.
+  - device: Edge1
+    command: show sdwan omp tlocs
+    expect: TLOCs 10.255.0.11 and 10.255.0.12, color biz-internet, encap ipsec.
+  - device: Edge1
+    command: show sdwan bfd sessions
+    expect: 10.255.0.12, site 20, state up, local and remote color biz-internet.
+  checks:
+  - id: edge1-omp-peer
+    description: Edge1's OMP session to the Controller is up
+    device: Edge1
+    command: show sdwan omp peers
+    match:
+    - ^\s*10\.255\.0\.3\s+vsmart\s+\d+\s+\d+\s+100\s+up\b
+    hint: OMP needs the control connection to the Controller (step 7).
+  - id: edge1-bfd-edge2
+    description: Edge1 has a BFD session (IPsec tunnel) to Edge2
+    device: Edge1
+    command: show sdwan bfd sessions
+    match:
+    - ^\s*10\.255\.0\.12\s+20\s+up\b
+    hint: Both edges need their TLOC (tunnel-interface on Gi1) and OMP to the Controller; the transports must reach each other.
+- id: service-vpn
+  title: 'Service VPN 10 between the two branches'
+  explain: |
+    **Service VPNs** (VRFs on IOS XE) carry the user traffic, separate from VPN 0. Put a loopback in VRF 10 on each
+    edge (standing in for a branch LAN). OMP advertises connected routes to the Controller by default, and the
+    Controller reflects them to the other edge with the TLOC to send them to.
+
+    ```
+    config-transaction
+    vrf definition 10
+     rd 1:10
+     address-family ipv4
+    interface Loopback10
+     vrf forwarding 10
+     ip address 10.10.1.1 255.255.255.255
+    sdwan
+     omp
+      address-family ipv4
+       advertise connected
+    commit
+    ```
+
+    Edge2 does the same with 10.20.1.1/32. Then on Edge1, `show sdwan omp routes vpn 10` lists 10.20.1.1/32 from peer
+    10.255.0.3 (the Controller), status **C,I,R** (chosen, installed, resolved) with TLOC 10.255.0.12. `show ip route
+    vrf 10` has it as an OMP route (`m`, administrative distance 251). The ping crosses the IPsec tunnel.
+  config:
+    Edge1: |
+      vrf definition 10
+       rd 1:10
+       address-family ipv4
+      interface Loopback10
+       vrf forwarding 10
+       ip address 10.10.1.1 255.255.255.255
+      sdwan
+       omp
+        address-family ipv4
+         advertise connected
+    Edge2: |
+      vrf definition 10
+       rd 1:10
+       address-family ipv4
+      interface Loopback10
+       vrf forwarding 10
+       ip address 10.20.1.1 255.255.255.255
+      sdwan
+       omp
+        address-family ipv4
+         advertise connected
+  verify:
+  - device: Edge1
+    command: show sdwan omp routes vpn 10
+    expect: 10.20.1.1/32 from 10.255.0.3, status C,I,R, TLOC 10.255.0.12 biz-internet.
+  - device: Edge1
+    command: show ip route vrf 10
+    expect: '`m 10.20.1.1 [251/0]` via the SD-WAN tunnel.'
+  - device: Edge1
+    command: ping vrf 10 10.20.1.1 source Loopback10
+    expect: Success rate is 100 percent.
+  checks:
+  - id: edge1-omp-route
+    description: Edge1 learns Edge2's VPN 10 prefix via OMP, installed with TLOC 10.255.0.12
+    device: Edge1
+    command: show sdwan omp routes vpn 10
+    match:
+    - ^\s*10\s+10\.20\.1\.1/32\s+10\.255\.0\.3\s.*\bC,I,R\b.*\b10\.255\.0\.12\b
+    hint: Edge2 needs Loopback10 in VRF 10 and advertise connected under sdwan omp address-family ipv4.
+  - id: edge1-edge2-ping
+    description: Edge1 reaches Edge2's VPN 10 loopback over the overlay
+    device: Edge1
+    command: ping vrf 10 10.20.1.1 source Loopback10
+    min_success: 60
+    hint: Both edges need Loopback10 in VRF 10, OMP routes (C,I,R) and an up BFD session between them.
+solution_summary: |
+  **What you built**
+
+  - **Control components on the CLI:** system-ip, site-id 100, organization-name `cml-sdwan-lab-tool` and vbond
+    172.16.0.2 on all three (the Validator with `local vbond-only`); VPN 0 transport with a tunnel interface and a
+    default route to INET; the Manager's VPN 512 (eth0) by DHCP for the GUI.
+  - **PKI:** an enterprise root CA made with openssl in the Manager's vshell, the root certificate installed on all
+    three, Controller Certificate Authorization = Enterprise Root, and the CSRs of the Manager, Validator and
+    Controller signed by that CA. WAN edges: Automated (Manager-signed).
+  - **Authorized WAN edge list:** Cisco's lab `serialFile.viptela` (org `cml-sdwan-lab-tool`), sent to the
+    controllers.
+  - **Edges:** C8000v in controller mode with system identity, Gi1 as TLOC (Tunnel1, color biz-internet, IPsec), the
+    root certificate, and `request platform software sdwan vedge_cloud activate chassis-number ... token ...`.
+  - **Overlay:** OMP edge-to-Controller, IPsec + BFD edge-to-edge, VPN 10 loopbacks reachable across sites.
+
+  **Why it works:** the Validator authenticates everything first (org name, certificate, allowed list) and tells
+  devices where the Manager and Controllers are. The Controller is the OMP route reflector. The data plane is direct
+  IPsec between TLOCs.
+
+  **Verification commands:** `show control connections` / `show orchestrator connections` (control components),
+  `show sdwan control connections`, `show sdwan omp peers`, `show sdwan omp routes vpn 10`, `show sdwan bfd
+  sessions` (edges); `show control connections-history` when something does not come up.

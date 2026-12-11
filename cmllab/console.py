@@ -28,8 +28,10 @@ CONSOLES_RE = re.compile(r"consoles>\s*$")
 # CSI (colours, cursor, bracketed paste ?2004h), OSC (window title, ends with BEL or ESC \), charset and keypad modes
 ANSI_RE = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][0-9A-Za-z]|[=>78DEHMc])|[\x00\x07]")
 # Errors IOS and NX-OS print in configuration mode
-CONFIG_ERROR_RE = re.compile(r"^\s*(% ?(Invalid|Incomplete|Ambiguous|Unknown|Unrecognized|Bad mask|Cannot)|ERROR:|Error:)",
-                             re.M)
+CONFIG_ERROR_RE = re.compile(r"^\s*(% ?(Invalid|Incomplete|Ambiguous|Unknown|Unrecognized|Bad mask|Cannot|Error)|ERROR:|Error:|"
+                             r"syntax error|Aborted:)", re.M)
+# Viptela OS (SD-WAN Manager/Validator/Controller) and IOS XE in SD-WAN controller mode use a commit-based CLI
+SDWAN_OS = ("sdwan", "sdwan-edge")
 
 
 # NX-OS commands that enter a sub-mode even when nothing is configured under them (e.g. a bare
@@ -50,7 +52,10 @@ def config_script(text: str, os: str = "ios") -> list[str]:
     out, stack = [], []
     for k, (ind, line) in enumerate(rows):
         if ind == 0 and stack:
-            out += ["end", "configure terminal"]
+            if os in SDWAN_OS:                   # commit-based CLI: "end" would ask to commit; step out instead
+                out += ["exit"] * len(stack)
+            else:
+                out += ["end", "configure terminal"]
             stack = []
         while stack and stack[-1] >= ind:
             stack.pop()
@@ -148,6 +153,10 @@ _P = {
     "poap": re.compile(r"Abort (Power On )?Auto Provisioning[^\n]*(\(yes/skip/no\))?[^\n]*:\s*$", re.I),
     "secure": re.compile(r"enforce secure password standard[^\n]*:\s*$", re.I),
     "admin_pw": re.compile(r"Enter the password for [\"']?admin[\"']?\s*:\s*$", re.I),
+    # SD-WAN: a Catalyst 8000v edge forces a new admin password at the first login (admin/admin); Viptela OS asks
+    # for an initial admin password when its day-0 did not set one
+    "new_pw": re.compile(r"(Enter new[^\n]*password|New password|initial admin password\.?\s*\n\s*Password)\s*:\s*$", re.I),
+    "confirm_new": re.compile(r"(Confirm|Re-?enter|Retype)( new)?( admin)? password\s*:\s*$", re.I),
     "confirm_pw": re.compile(r"Confirm the password for [\"']?admin[\"']?\s*:\s*$", re.I),
     "basic": re.compile(r"basic configuration dialog[^\n]*:\s*$", re.I),
     "yesno": re.compile(r"\[yes/no\]:\s*$"),
@@ -201,14 +210,16 @@ class DeviceSession:
                 if k == "consoles":
                     raise ConsoleError(f"{self.name or 'the node'}: the console server has no console for this node "
                                        "(is the node started and BOOTED in CML?)", "not_running", self.c.tail())
-                if k in ("poap", "secure", "basic", "yesno", "admin_pw", "confirm_pw"):
+                if k in ("poap", "secure", "basic", "yesno", "admin_pw", "confirm_pw", "new_pw", "confirm_new"):
                     self.trace.append(f"setup question ({k}) answered")
                 if k == "poap":
                     self.status(f"{self.name}: answering the NX-OS POAP question (no day-0 config was applied)")
                     self.c.send("yes\r")
                 elif k == "secure":
                     self.c.send("no\r")
-                elif k in ("admin_pw", "confirm_pw"):
+                elif k in ("admin_pw", "confirm_pw", "new_pw", "confirm_new"):
+                    if k == "new_pw":
+                        self.status(f"{self.name}: setting the admin password the device asks for at its first login")
                     self.c.send(self.creds[0][1] + "\r")
                 elif k == "basic" or k == "yesno":
                     self.c.send("no\r")
@@ -247,8 +258,12 @@ class DeviceSession:
                         continue
                     self.hostname = host
                     self.c.buf = ""
-                    self._exec("terminal length 0")
-                    self._exec("terminal width 511" if self.os == "nxos" else "terminal width 0")
+                    if self.os == "sdwan":               # Viptela OS
+                        self._exec("paginate false")
+                        self._exec("screen-width 512")
+                    else:
+                        self._exec("terminal length 0")
+                        self._exec("terminal width 511" if self.os == "nxos" else "terminal width 0")
                     return
             waited = time.monotonic() - start
             last = next((l.strip() for l in reversed(self.c.buf.split("\n")) if l.strip()), "")
@@ -256,7 +271,7 @@ class DeviceSession:
             last_line = last
             # the same unrecognised last line for about a minute (NX-OS: 5 minutes - its boot has long silent phases,
             # e.g. after "System is coming up ... Please wait", and pressing Enter echoes nothing until login)
-            if stable >= (30 if self.os == "nxos" else 6):
+            if stable >= (30 if self.os in ("nxos", "sdwan", "sdwan-edge") else 6):
                 raise ConsoleError(f"{self.name or 'device'}: the console answers but its prompt was not recognised: "
                                    f"{last[-120:]!r}", "prompt", self.c.tail())
             if waited > ready_timeout:
@@ -268,9 +283,13 @@ class DeviceSession:
             if time.monotonic() - last_status >= 3 * POKE_WAIT:
                 last_status = time.monotonic()
                 self.status(f"{self.name}: waiting for the console to be ready ({int(waited // 60)} min so far"
-                            + ("; NX-OS takes 10-15 min to boot" if self.os == "nxos" else "") + ")")
+                            + ("; NX-OS takes 10-15 min to boot" if self.os == "nxos" else
+                               "; SD-WAN Manager takes 20-40 min to boot the first time" if self.os == "sdwan" else "")
+                            + ")")
 
     def _prompt(self) -> re.Pattern:
+        if self.os in SDWAN_OS:      # the walkthrough sets the hostname (system host-name) while the session is open
+            return re.compile(r"(?:^|\n)[A-Za-z0-9._-]+(\([^)]*\))?#\s*$")
         return re.compile(r"(?:^|\n)" + re.escape(self.hostname) + r"(\([^)]*\))?#\s*$")
 
     def _exec(self, command: str, timeout: float = 60) -> str:
@@ -301,6 +320,8 @@ class DeviceSession:
         """Type a config block in configuration mode. Stops at the first line the device rejects
         (ConsoleError naming the line); always returns to the privileged prompt."""
         log_out = []
+        if os in SDWAN_OS:
+            return self._configure_commit(text, os)
         self._exec("configure terminal")
         try:
             for line in config_script(text, os):
@@ -310,6 +331,30 @@ class DeviceSession:
                     raise ConsoleError(f"{self.hostname} rejected {line!r}: {out.strip()[:300]}")
         finally:
             self._exec("end")
+        return "\n".join(log_out) + "\n"
+
+    def _configure_commit(self, text: str, os: str) -> str:
+        """SD-WAN: `config` (Viptela OS) or `config-transaction` (IOS XE controller mode), the lines, then commit.
+        A rejected line or a failed commit discards the whole transaction (nothing half-applied)."""
+        log_out = []
+        self._exec("config" if os == "sdwan" else "config-transaction")
+        ok = False
+        try:
+            for line in config_script(text, os):
+                out = self._exec(line, timeout=120)
+                log_out.append(f"{line}\n{out}" if out.strip() else line)
+                if CONFIG_ERROR_RE.search(out):
+                    raise ConsoleError(f"{self.hostname} rejected {line!r}: {out.strip()[:300]}")
+            out = self._exec("commit", timeout=300)
+            log_out.append(f"commit\n{out}" if out.strip() else "commit")
+            if CONFIG_ERROR_RE.search(out):
+                raise ConsoleError(f"{self.hostname}: commit failed: {out.strip()[:300]}")
+            ok = True
+        finally:
+            if not ok:
+                self._exec("abort")          # leave config mode and discard the uncommitted changes
+            else:
+                self._exec("end")
         return "\n".join(log_out) + "\n"
 
 
@@ -386,6 +431,9 @@ def login_creds(settings, os: str) -> list[tuple[str, str]]:
     """Logins to try in order. NX-OS: Settings > NX-OS login first (the lab's day-0 creates it and gives admin the
     same password), then the device login, then admin with the usual lab passwords."""
     creds = [(settings.device_username, settings.device_password)]
+    if os in SDWAN_OS:
+        from .platforms import SDWAN_PASSWORD
+        return [("admin", SDWAN_PASSWORD), ("admin", "admin")] + creds
     if os == "nxos":
         nu, np_ = getattr(settings, "nxos_username", ""), getattr(settings, "nxos_password", "")
         if nu or np_:

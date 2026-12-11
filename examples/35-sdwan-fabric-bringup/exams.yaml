@@ -1,0 +1,49 @@
+# Cisco exam objectives this lab covers: '<EXAM> <objective>' from cmllab/exams/*.yaml
+lab:
+- ENCOR 1.2
+- ENCOR 1.2.a
+- ENCOR 1.2.b
+- CCIE-EI 2.2
+- CCIE-EI 2.2.a
+- CCIE-EI 2.2.a.i
+- CCIE-EI 2.2.a.ii
+- CCIE-EI 2.2.a.iii
+- CCIE-EI 2.2.b
+- CCIE-EI 2.2.b.iv
+- CCIE-EI 2.2.b.v
+- CCIE-EI 2.2.c
+steps:
+  baseline:
+  - ENCOR 1.2.a
+  control-cli:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a
+  - CCIE-EI 2.2.b.iv
+  - CCIE-EI 2.2.b.v
+  root-ca:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a
+  manager-gui:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a.i
+  control-certs:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a.i
+  - CCIE-EI 2.2.a.ii
+  - CCIE-EI 2.2.a.iii
+  wan-edge-list:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a.ii
+  edge1-onboard:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.b.iv
+  - CCIE-EI 2.2.b.v
+  edge2-onboard:
+  - CCIE-EI 2.2.b.iv
+  - CCIE-EI 2.2.b.v
+  overlay:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.c
+  service-vpn:
+  - ENCOR 1.2.b
+  - CCIE-EI 2.2.c
