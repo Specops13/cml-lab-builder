@@ -90,7 +90,6 @@ Controller:
       ip address 172.16.0.3/24
       ipv6 dhcp-client
       tunnel-interface
-       encapsulation ipsec
        allow-service sshd
        allow-service netconf
       !

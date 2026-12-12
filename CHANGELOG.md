@@ -2,6 +2,15 @@
 
 All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). Versions follow `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+### Fixed
+- **`35-sdwan-fabric-bringup` (pack version 2), step 2 failed to commit on the Manager:**
+  - `encapsulation ipsec` was rejected: the Manager's and the Controller's `tunnel-interface` has no encapsulation
+    (they only run DTLS/TLS control connections). Only the Validator and the edges keep it; the step says why.
+  - *values are not unique: eth0*: the Manager's factory config has eth0 in VPN 0, so moving it to VPN 512 needs
+    `no interface eth0` under `vpn 0` in the same commit. Added to the step and explained.
+  Update the lab from the library (*Update available*).
+
 ## [3.4.0] - 2026-12-11
 ### Added
 - **New library walkthrough `35-sdwan-fabric-bringup` (needs app 3.4.0):** a Catalyst SD-WAN fabric from empty

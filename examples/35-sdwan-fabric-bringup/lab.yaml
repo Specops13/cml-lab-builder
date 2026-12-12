@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '1'
+version: '2'
 nodes:
 - name: Manager
   kind: router
@@ -297,10 +297,10 @@ steps:
      organization-name cml-sdwan-lab-tool
      vbond 172.16.0.2
     vpn 0
+     no interface eth0
      interface eth1
       ip address 172.16.0.1/24
       tunnel-interface
-       encapsulation ipsec
        allow-service sshd
        allow-service netconf
       no shutdown
@@ -312,8 +312,13 @@ steps:
     commit and-quit
     ```
 
+    `no interface eth0` matters: the Manager's factory config puts **eth0 in VPN 0** (DHCP), and an interface can only
+    be in one VPN. Without it the commit fails with *values are not unique: eth0*.
+
     The Validator and the Controller follow the same pattern with their own addresses. The Validator uses `ge0/0`
-    (its eth0 is VPN 512, left unused here) with `allow-service all`. Check reachability with
+    (its eth0 is VPN 512, left unused here) with `encapsulation ipsec` and `allow-service all`. The Manager and the
+    Controller have **no** `encapsulation` under `tunnel-interface`: they only run DTLS/TLS control connections and
+    never build IPsec data tunnels. The Validator and the edges do take it. Check reachability with
     `ping vpn 0 172.16.0.254` on each (Ctrl-C stops it).
   config:
     Manager: |
@@ -324,10 +329,10 @@ steps:
        organization-name cml-sdwan-lab-tool
        vbond 172.16.0.2
       vpn 0
+       no interface eth0
        interface eth1
         ip address 172.16.0.1/24
         tunnel-interface
-         encapsulation ipsec
          allow-service sshd
          allow-service netconf
         no shutdown
@@ -362,7 +367,6 @@ steps:
        interface eth1
         ip address 172.16.0.3/24
         tunnel-interface
-         encapsulation ipsec
          allow-service sshd
          allow-service netconf
         no shutdown
