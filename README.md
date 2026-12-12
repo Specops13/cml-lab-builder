@@ -870,8 +870,9 @@ What the lab needs:
 - **No Smart Account.** The lab uses Cisco's own lab WAN edge list (`serialFile.viptela` from the BSD-licensed
   [SD-WAN Lab Deployment Tool](https://github.com/cisco-open/sdwan-lab-deployment-tool)), which is why the organization
   name is `cml-sdwan-lab-tool`.
-- **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every SD-WAN node. The edges force a new password at their first
-  login (admin/admin); the app types this one for you when it opens their console.
+- **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every SD-WAN node. The edges boot in autonomous mode (plain IOS XE,
+  no login); the lab switches them with `controller-mode enable`, after which they log in as admin/admin and force a new
+  password. The app types this one for you when it opens their console.
 
 The app checks every step over the consoles (Viptela OS on the control components, IOS XE in controller mode on the
 edges). *Apply this step for me* pushes the CLI parts (`config` ... `commit` / `config-transaction` ... `commit`). The

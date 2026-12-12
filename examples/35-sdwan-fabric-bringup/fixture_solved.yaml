@@ -128,6 +128,8 @@ Controller:
   show control connections | tab: "                                                                                             PEER                                          PEER                                                                    \n      PEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nINDEX TYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n0     vbond   dtls 0.0.0.0         0          0      172.16.0.2                              12346 172.16.0.2                  \
     \            12346 cml-sdwan-lab-tool      default         No    up     0:00:12:44  \n1     vmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      default         No    up     0:00:12:41  \n"
 Edge1:
+  show version | include operating mode: |
+    Router operating mode: Controller-Managed
   show sdwan control local-properties: |
     personality                       vedge
     sp-organization-name              cml-sdwan-lab-tool
@@ -168,6 +170,8 @@ Edge1:
     \     ipsec  -           \n10     10.20.1.1/32        10.255.0.3       1      1003     C,I,R     installed  10.255.0.12      biz-internet     ipsec  -           \n"
   ping vrf 10 10.20.1.1 source Loopback10: "Type escape sequence to abort.\nSending 5, 100-byte ICMP Echos to 10.20.1.1, timeout is 2 seconds:\nPacket sent with a source address of 10.10.1.1 \n!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/2/3 ms\n"
 Edge2:
+  show version | include operating mode: |
+    Router operating mode: Controller-Managed
   show sdwan control local-properties: |
     personality                       vedge
     sp-organization-name              cml-sdwan-lab-tool

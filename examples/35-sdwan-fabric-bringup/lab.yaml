@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '6'
+version: '7'
 nodes:
 - name: Manager
   kind: router
@@ -230,8 +230,9 @@ task: |
 
   **Organization name:** `cml-sdwan-lab-tool`. It must be exactly this, because the signed WAN edge list you upload
   in step 5 (Cisco's own lab serial file) belongs to that organization. **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every
-  SD-WAN node. The edges ask you to change the default admin/admin at their first login: the app types this password
-  for you when it opens an edge.
+  SD-WAN node. The edges boot as plain IOS XE routers (**autonomous mode**, no login); in step 6 you switch them to
+  controller mode, after which they log in as admin/admin and force a new password (the app types this one for you
+  when it opens an edge).
 
   **Before you start:** the CML server needs the Catalyst SD-WAN images from CML's **supplemental reference-platform
   ISO** (node definitions `cat-sdwan-manager`, `-validator`, `-controller`, `-edge`), about **50 GB RAM and 24 vCPUs**
@@ -606,9 +607,22 @@ steps:
 - id: edge1-onboard
   title: 'Edge1: system, transport, root certificate and activation'
   explain: |
-    The edges are Catalyst 8000v routers in **controller mode**: IOS XE with SD-WAN, where the configuration is
-    committed in a transaction (`config-transaction` ... `commit`), as on the control components. Log in to Edge1's
-    console: `admin` / `admin`, then set the new password `C1sco-SDWAN-Lab1` when asked.
+    **Switch to controller mode first.** A Catalyst 8000v without an SD-WAN bootstrap file boots in **autonomous
+    mode**: a normal IOS XE router with `configure terminal` and no login (answer `no` if it offers the initial
+    configuration dialog). SD-WAN needs **controller mode**, where configuration is committed in a transaction
+    (`config-transaction` ... `commit`), as on the control components. In production the edge gets a bootstrap file
+    from the Manager and boots straight into controller mode. Here you switch it by hand:
+
+    ```
+    enable
+    show version | include operating mode
+    controller-mode enable
+    ```
+
+    Confirm the prompts. The router warns that its configuration will be erased, then reloads into controller mode,
+    which takes about 5-10 minutes. Then log in with `admin` / `admin` and set the new password `C1sco-SDWAN-Lab1`
+    when asked. `show version | include operating mode` now says **Controller-Managed**. *Apply this step for me*
+    needs controller mode, so do this part yourself first.
 
     **System and transport.** The transport interface is GigabitEthernet1. `Tunnel1` (tunnel mode sdwan) plus the
     `sdwan interface ... tunnel-interface` block make Gi1 a **TLOC** with the color `biz-internet`. *allow-service
@@ -683,6 +697,9 @@ steps:
          allow-service all
   verify:
   - device: Edge1
+    command: show version | include operating mode
+    expect: 'Router operating mode: Controller-Managed (Autonomous before controller-mode enable).'
+  - device: Edge1
     command: show sdwan control local-properties
     expect: system-ip 10.255.0.11, site-id 10, organization-name cml-sdwan-lab-tool, root-ca-chain-status Installed,
       certificate-status Installed, chassis-num/unique-id C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA.
@@ -690,6 +707,13 @@ steps:
     command: show sdwan control connections
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up over color biz-internet.'
   checks:
+  - id: edge1-controller-mode
+    description: Edge1 runs in controller mode (SD-WAN)
+    device: Edge1
+    command: show version | include operating mode
+    match:
+    - (?i)operating mode:\s*controller
+    hint: enable / controller-mode enable, confirm, wait for the reload, then log in as admin/admin.
   - id: edge1-system
     description: Edge1 has its system identity
     device: Edge1
@@ -710,7 +734,9 @@ steps:
 - id: edge2-onboard
   title: 'Edge2: the same at the second branch'
   explain: |
-    Edge2 is the second branch: site 20, system-ip 10.255.0.12, transport 172.16.2.12/24 via 172.16.2.254. It uses
+    Edge2 is the second branch: site 20, system-ip 10.255.0.12, transport 172.16.2.12/24 via 172.16.2.254. Switch it
+    to controller mode first (`enable`, `controller-mode enable`, wait for the reload, log in as admin/admin), as in
+    step 6. You can start Edge2's switch while you work on Edge1, to overlap the reloads. It uses
     the **second** chassis number of the list (`C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F`) and that row's token. A
     chassis number can only be used by one edge.
 
@@ -746,9 +772,19 @@ steps:
          allow-service all
   verify:
   - device: Edge2
+    command: show version | include operating mode
+    expect: 'Router operating mode: Controller-Managed.'
+  - device: Edge2
     command: show sdwan control connections
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up.'
   checks:
+  - id: edge2-controller-mode
+    description: Edge2 runs in controller mode (SD-WAN)
+    device: Edge2
+    command: show version | include operating mode
+    match:
+    - (?i)operating mode:\s*controller
+    hint: enable / controller-mode enable on Edge2 too, then log in as admin/admin after the reload.
   - id: edge2-system
     description: Edge2 has its system identity
     device: Edge2
@@ -890,8 +926,9 @@ solution_summary: |
     WAN edges: Automated (Manager-signed).
   - **Authorized WAN edge list:** Cisco's lab `serialFile.viptela` (org `cml-sdwan-lab-tool`), sent to the
     controllers.
-  - **Edges:** C8000v in controller mode with system identity, Gi1 as TLOC (Tunnel1, color biz-internet, IPsec), the
-    root certificate, and `request platform software sdwan vedge_cloud activate chassis-number ... token ...`.
+  - **Edges:** C8000v switched from autonomous to controller mode (`controller-mode enable`), with system identity,
+    Gi1 as TLOC (Tunnel1, color biz-internet, IPsec), the root certificate, and
+    `request platform software sdwan vedge_cloud activate chassis-number ... token ...`.
   - **Overlay:** OMP edge-to-Controller, IPsec + BFD edge-to-edge, VPN 10 loopbacks reachable across sites.
 
   **Why it works:** the Validator authenticates everything first (org name, certificate, allowed list) and tells
