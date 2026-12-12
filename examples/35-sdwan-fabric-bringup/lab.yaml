@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '7'
+version: '8'
 nodes:
 - name: Manager
   kind: router
@@ -619,8 +619,9 @@ steps:
     controller-mode enable
     ```
 
-    Confirm the prompts. The router warns that its configuration will be erased, then reloads into controller mode,
-    which takes about 5-10 minutes. Then log in with `admin` / `admin` and set the new password `C1sco-SDWAN-Lab1`
+    Confirm the prompts. The router warns that its configuration will be erased, and that it has **no day-0
+    (bootstrap) file**. That is expected: without one it comes up in controller mode with a factory-default config,
+    which you configure below. It reloads into controller mode in about 5-10 minutes. Then log in with `admin` / `admin` and set the new password `C1sco-SDWAN-Lab1`
     when asked. `show version | include operating mode` now says **Controller-Managed**. *Apply this step for me*
     needs controller mode, so do this part yourself first.
 

@@ -35,6 +35,7 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   plain IOS XE router with no admin/admin, so step 6 could not work. Steps 6 and 7 now start with
   `controller-mode enable`, which erases the config and reloads into controller mode; it then logs in as admin/admin
   and forces the new password. A check (`show version | include operating mode` = Controller-Managed) confirms it.
+  Pack version 8: step 6 says the missing day-0 (bootstrap) warning during `controller-mode enable` is expected.
 
 ## [3.4.0] - 2026-12-11
 ### Added
