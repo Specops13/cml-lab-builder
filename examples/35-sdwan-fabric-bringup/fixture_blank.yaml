@@ -1,4 +1,5 @@
-# Synthesized from Cisco Catalyst SD-WAN documentation and command references - not recorded on real devices.
+# Synthesized from Cisco Catalyst SD-WAN documentation and command references, except where marked as recorded.
+# Recorded on SD-WAN Manager 20.16.1 in CML: Manager `show interface vpn 512` (list layout on the console).
 # State: freshly booted lab (day-0 only: SD-WAN nodes unconfigured).
 INET:
   show ip interface brief: "Interface              IP-Address      OK? Method Status                Protocol\n%if0%              172.16.0.254    YES TFTP   up                    up      \n%if1%              172.16.1.254    YES TFTP   up                    up      \n%if2%              172.16.2.254    YES TFTP   up                    up      \n%if3%              unassigned      YES TFTP   administratively down down    \n"
@@ -29,7 +30,7 @@ Manager:
             Subject Public Key Info:
                 Public Key Algorithm: rsaEncryption
                     Public-Key: (2048 bit)
-  show interface vpn 512: "                                         IF      IF      IF                                                         TCP                                       \n              AF                         ADMIN   OPER    TRACKER  ENCAP                                     SPEED          MSS                 RX       TX       \nVPN  INTERFACE  TYPE  IP ADDRESS          STATUS  STATUS  STATUS   TYPE   PORT TYPE  MTU   HWADDR             MBPS  DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS  \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------\n"
+  show interface vpn 512: ''
 Validator:
   show running-config system: |
     system

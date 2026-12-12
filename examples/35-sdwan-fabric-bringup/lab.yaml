@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '4'
+version: '5'
 nodes:
 - name: Manager
   kind: router

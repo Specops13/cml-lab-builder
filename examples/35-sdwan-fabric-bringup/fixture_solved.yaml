@@ -1,4 +1,5 @@
-# Synthesized from Cisco Catalyst SD-WAN documentation and command references - not recorded on real devices.
+# Synthesized from Cisco Catalyst SD-WAN documentation and command references, except where marked as recorded.
+# Recorded on SD-WAN Manager 20.16.1 in CML: Manager `show interface vpn 512` (list layout on the console).
 # State: every step done (final state of the walkthrough).
 INET:
   show ip interface brief: "Interface              IP-Address      OK? Method Status                Protocol\n%if0%              172.16.0.254    YES TFTP   up                    up      \n%if1%              172.16.1.254    YES TFTP   up                    up      \n%if2%              172.16.2.254    YES TFTP   up                    up      \n%if3%              unassigned      YES TFTP   administratively down down    \n"
@@ -33,7 +34,19 @@ Manager:
             Subject Public Key Info:
                 Public Key Algorithm: rsaEncryption
                     Public-Key: (2048 bit)
-  show interface vpn 512: "                                         IF      IF      IF                                                         TCP                                       \n              AF                         ADMIN   OPER    TRACKER  ENCAP                                     SPEED          MSS                 RX       TX       \nVPN  INTERFACE  TYPE  IP ADDRESS          STATUS  STATUS  STATUS   TYPE   PORT TYPE  MTU   HWADDR             MBPS  DUPLEX  ADJUST  UPTIME      PACKETS  PACKETS  \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------\n512  eth0       ipv4  192.168.11.180/24   Up      Up      NA       null   mgmt       1500  52:54:00:9a:1b:2c  1000  full    1420    0:00:31:07  8812     6104     \n"
+  show interface vpn 512: |
+    interface vpn 512 interface eth0 af-type ipv4
+     ip-address      192.168.11.248/24
+     if-admin-status Up
+     if-oper-status  Up
+     encap-type      null
+     port-type       mgmt
+     hwaddr          52:54:00:aa:dd:89
+     speed-mbps      1000
+     duplex          full
+     uptime          0:00:17:21
+     rx-packets      30419
+     tx-packets      30820
 Validator:
   show running-config system: |
     system

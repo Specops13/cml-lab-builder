@@ -20,7 +20,7 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
 - Same lab: the Validator uses `vbond 172.16.0.2 local` (as Cisco's own CML lab tool configures it, without
   `vbond-only`); the edges' system checks use `show sdwan control local-properties`; step 6 adds a tclsh fallback
   for putting `ROOTCA.pem` on an edge when the SCP copy from the Manager fails.
-- Same lab (pack version 4): the Manager's VPN 512 check failed on a working interface. On the console, Viptela OS
+- Same lab (pack versions 4-5): the Manager's VPN 512 check failed on a working interface. On the console, Viptela OS
   prints `show interface` as a key/value list (`ip-address`, `if-oper-status`), not the wide table. The check now
   accepts both layouts; the fixture is the output recorded on Manager 20.16.1.
 
