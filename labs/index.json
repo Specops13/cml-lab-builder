@@ -1606,12 +1606,12 @@
     },
     {
       "file": "35-sdwan-fabric-bringup.encorlab",
-      "sha256": "a817f567036205a3301c98a92da98d34c58cdfd847b0536d9c9c1b154e46e629",
-      "size": 15551,
+      "sha256": "a8b80b154f0a11a489225fb47696366e5a256cf8ebadb22ffc5d494c69438c22",
+      "size": 15684,
       "kind": "lab",
       "id": "35-sdwan-fabric-bringup",
       "title": "Walkthrough: Catalyst SD-WAN fabric from scratch (Manager, Validator, Controller, 2 edges)",
-      "version": "5",
+      "version": "6",
       "description": "Bring up a Catalyst SD-WAN fabric in CML step by step, starting from empty SD-WAN nodes. Configure the control components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.",
       "blueprint": [
         "1.2.a"

@@ -58,8 +58,8 @@ Validator:
             Subject Public Key Info:
                 Public Key Algorithm: rsaEncryption
                     Public-Key: (2048 bit)
-  show orchestrator connections: ''
-  show orchestrator valid-vedges: ''
+  show orchestrator connections | tab: ''
+  show orchestrator valid-vedges | tab: ''
 Controller:
   show running-config system: |
     system
@@ -90,7 +90,7 @@ Controller:
             Subject Public Key Info:
                 Public Key Algorithm: rsaEncryption
                     Public-Key: (2048 bit)
-  show control connections: ''
+  show control connections | tab: ''
 Edge1:
   show sdwan control local-properties: "personality                       vedge\nsp-organization-name              \norganization-name                 \nroot-ca-chain-status              Not-Installed\nroot-ca-crl-status                Not-Installed\n\ncertificate-status                Not-Installed\nchassis-num/unique-id             CSR-5D0F7BA7-0B7B-4E2C-9E55-0C6C4C9F6A11\nserial-num                        No certificate installed\n\nsystem-ip                         0.0.0.0\nsite-id                           0\ndomain-id                         1\nprotocol                          dtls\ntls-port                          0\nnumber-vbond-peers                0\nnumber-active-wan-interfaces      0\n"
   show sdwan control connections: ''

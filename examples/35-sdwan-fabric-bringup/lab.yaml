@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '5'
+version: '6'
 nodes:
 - name: Manager
   kind: router
@@ -516,7 +516,8 @@ steps:
     connections** come up. The Controller and the Manager keep permanent DTLS sessions to the Validator and to each
     other.
 
-    Troubleshooting with `show control connections-history` (local and remote error codes): *CRTVERFL* means the
+    On the console, Viptela OS prints a table that is wider than the screen as a key/value list; add `| tab` (as
+    the commands here do) to keep it a table. Troubleshooting with `show control connections-history` (local and remote error codes): *CRTVERFL* means the
     certificate could not be verified (wrong root, or the root is not installed). *CTORGNMMIS* means the organization
     names differ. `show certificate root-ca-cert` shows whether the root reached a device.
   verify:
@@ -524,13 +525,13 @@ steps:
     command: show certificate root-ca-cert
     expect: The lab root (CN=CML-SDWAN-LAB-ROOT), installed by the Manager when you added the Validator.
   - device: Validator
-    command: show orchestrator connections
+    command: show orchestrator connections | tab
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1, both `up`.'
   - device: Controller
-    command: show control connections
+    command: show control connections | tab
     expect: '`vbond` 172.16.0.2 and `vmanage` 10.255.0.1, both `up`.'
   - device: Manager
-    command: show control connections
+    command: show control connections | tab
     expect: '`vsmart` 10.255.0.3 (and `vbond`), `up`.'
   checks:
   - id: validator-root
@@ -550,18 +551,18 @@ steps:
   - id: validator-orchestrates
     description: Validator sees the Controller and the Manager (DTLS up)
     device: Validator
-    command: show orchestrator connections
+    command: show orchestrator connections | tab
     match:
-    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
-    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vsmart\s+(?:dtls|tls)\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vmanage\s+(?:dtls|tls)\s+10\.255\.0\.1\s.*\bup\b
     hint: Each device needs an installed certificate signed by your root CA; check show control connections-history.
   - id: controller-connections
     description: Controller has control connections to the Validator and the Manager
     device: Controller
-    command: show control connections
+    command: show control connections | tab
     match:
-    - ^\s*vbond\s+dtls\s+\S+\s.*\bup\b
-    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vbond\s+(?:dtls|tls)\s+\S+\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vmanage\s+(?:dtls|tls)\s+10\.255\.0\.1\s.*\bup\b
     hint: Install the Controller's signed certificate (Configuration > Certificates > Install Certificate).
 - id: wan-edge-list
   title: 'Upload the WAN edge list (serial file)'
@@ -588,16 +589,16 @@ steps:
     (`show control valid-vedges`).
   verify:
   - device: Validator
-    command: show orchestrator valid-vedges
+    command: show orchestrator valid-vedges | tab
     expect: The C8K-... chassis numbers from the file, validity valid, organization cml-sdwan-lab-tool.
   - device: Controller
-    command: show control valid-vedges
+    command: show control valid-vedges | tab
     expect: The same chassis numbers.
   checks:
   - id: validator-valid-edges
     description: Validator has the two edges' chassis numbers in its allowed list
     device: Validator
-    command: show orchestrator valid-vedges
+    command: show orchestrator valid-vedges | tab
     match:
     - C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA
     - C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F
@@ -703,8 +704,8 @@ steps:
     device: Edge1
     command: show sdwan control connections
     match:
-    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
-    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vsmart\s+(?:dtls|tls)\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vmanage\s+(?:dtls|tls)\s+10\.255\.0\.1\s.*\bup\b
     hint: Install the root certificate, then activate with the chassis number and token of Edge1's row in the WAN Edge List.
 - id: edge2-onboard
   title: 'Edge2: the same at the second branch'
@@ -761,8 +762,8 @@ steps:
     device: Edge2
     command: show sdwan control connections
     match:
-    - ^\s*vsmart\s+dtls\s+10\.255\.0\.3\s.*\bup\b
-    - ^\s*vmanage\s+dtls\s+10\.255\.0\.1\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vsmart\s+(?:dtls|tls)\s+10\.255\.0\.3\s.*\bup\b
+    - ^\s*(?:\d+\s+)?vmanage\s+(?:dtls|tls)\s+10\.255\.0\.1\s.*\bup\b
     hint: Use the second chassis number and its own token; check show sdwan control connection-history.
 - id: overlay
   title: 'The overlay: OMP peering and BFD between the edges'
@@ -796,7 +797,7 @@ steps:
     device: Edge1
     command: show sdwan omp peers
     match:
-    - ^\s*10\.255\.0\.3\s+vsmart\s+\d+\s+\d+\s+100\s+up\b
+    - ^\s*10\.255\.0\.3\s+vsmart\b.*\bup\b
     hint: OMP needs the control connection to the Controller (step 6).
   - id: edge1-bfd-edge2
     description: Edge1 has a BFD session (IPsec tunnel) to Edge2
@@ -869,7 +870,7 @@ steps:
     device: Edge1
     command: show sdwan omp routes vpn 10
     match:
-    - ^\s*10\s+10\.20\.1\.1/32\s+10\.255\.0\.3\s.*\bC,I,R\b.*\b10\.255\.0\.12\b
+    - \b10\.20\.1\.1/32\s+10\.255\.0\.3\s.*\bC,I,R\b.*\b10\.255\.0\.12\b
     hint: Edge2 needs Loopback10 in VRF 10 and advertise connected under sdwan omp address-family ipv4.
   - id: edge1-edge2-ping
     description: Edge1 reaches Edge2's VPN 10 loopback over the overlay

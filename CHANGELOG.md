@@ -23,6 +23,14 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
 - Same lab (pack versions 4-5): the Manager's VPN 512 check failed on a working interface. On the console, Viptela OS
   prints `show interface` as a key/value list (`ip-address`, `if-oper-status`), not the wide table. The check now
   accepts both layouts; the fixture is the output recorded on Manager 20.16.1.
+- Same lab (pack version 6), every check reviewed against how the devices print:
+  - Viptela OS tables (`show control connections`, `show orchestrator connections`, `... valid-vedges`) now use
+    `| tab`. Cisco's command reference says a table wider than the screen is otherwise printed as a list, which is
+    what the console does.
+  - Their rows may start with an INDEX column (20.x controllers), so the step 4 checks failed on a working fabric.
+    Rows are matched with or without it, DTLS or TLS.
+  - Edge checks (`show sdwan control connections`, `omp peers`, `omp routes`) no longer depend on column
+    positions.
 
 ## [3.4.0] - 2026-12-11
 ### Added
