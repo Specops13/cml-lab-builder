@@ -36,6 +36,9 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   `controller-mode enable`, which erases the config and reloads into controller mode; it then logs in as admin/admin
   and forces the new password. A check (`show version | include operating mode` = Controller-Managed) confirms it.
   Pack version 8: step 6 says the missing day-0 (bootstrap) warning during `controller-mode enable` is expected.
+  Pack version 9: after the switch, a C8000v in CML floods the console with `%SMART_LIC-2-PLATFORM_ERROR ... udi_sn is
+  empty` (no hardware serial number; harmless for SD-WAN). Steps 6 and 7 start with `no logging console`, both in the
+  text and in the config *Apply this step for me* sends.
 
 ## [3.4.0] - 2026-12-11
 ### Added

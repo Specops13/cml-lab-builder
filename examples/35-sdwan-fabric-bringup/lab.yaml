@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '8'
+version: '9'
 nodes:
 - name: Manager
   kind: router
@@ -622,7 +622,20 @@ steps:
     Confirm the prompts. The router warns that its configuration will be erased, and that it has **no day-0
     (bootstrap) file**. That is expected: without one it comes up in controller mode with a factory-default config,
     which you configure below. It reloads into controller mode in about 5-10 minutes. Then log in with `admin` / `admin` and set the new password `C1sco-SDWAN-Lab1`
-    when asked. `show version | include operating mode` now says **Controller-Managed**. *Apply this step for me*
+    when asked. `show version | include operating mode` now says **Controller-Managed**.
+
+    In CML the console then fills with `%SMART_LIC-2-PLATFORM_ERROR ... udi_sn is empty` messages: a virtual C8000v
+    has no hardware serial number, so Smart Licensing complains. They are harmless for SD-WAN (the edge's identity is
+    the chassis number and token below), but they make the console hard to use. Switch console logging off first
+    (press Enter to find the prompt and keep typing, even if the messages scroll):
+
+    ```
+    config-transaction
+    no logging console
+    commit
+    end
+    ```
+ *Apply this step for me*
     needs controller mode, so do this part yourself first.
 
     **System and transport.** The transport interface is GigabitEthernet1. `Tunnel1` (tunnel mode sdwan) plus the
@@ -631,6 +644,7 @@ steps:
 
     ```
     config-transaction
+    no logging console
     hostname Edge1
     system
      system-ip 10.255.0.11
@@ -675,6 +689,7 @@ steps:
     List shows the device's certificate serial instead.
   config:
     Edge1: |
+      no logging console
       hostname Edge1
       system
        system-ip 10.255.0.11
@@ -737,7 +752,8 @@ steps:
   explain: |
     Edge2 is the second branch: site 20, system-ip 10.255.0.12, transport 172.16.2.12/24 via 172.16.2.254. Switch it
     to controller mode first (`enable`, `controller-mode enable`, wait for the reload, log in as admin/admin), as in
-    step 6. You can start Edge2's switch while you work on Edge1, to overlap the reloads. It uses
+    step 6, including `no logging console`. You can start Edge2's switch while you work on Edge1, to overlap the
+    reloads. It uses
     the **second** chassis number of the list (`C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F`) and that row's token. A
     chassis number can only be used by one edge.
 
@@ -750,6 +766,7 @@ steps:
     In the GUI, **Monitor > Devices** now lists both edges as reachable, with their site IDs.
   config:
     Edge2: |
+      no logging console
       hostname Edge2
       system
        system-ip 10.255.0.12
