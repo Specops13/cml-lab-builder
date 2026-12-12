@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '11'
+version: '12'
 nodes:
 - name: Manager
   kind: router
@@ -588,10 +588,14 @@ steps:
     shows *Device mode validation failed! Expected Device mode is SD-Routing* and never joins the overlay. These two
     are SD-WAN chassis:
 
-    | Edge | Chassis number |
-    |---|---|
-    | Edge1 | `C8K-3D1A8960-6E76-532C-DA93-50626FC5797E` |
-    | Edge2 | `C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD` |
+    | Edge | Chassis number | Row in the WAN Edge List |
+    |---|---|---|
+    | Edge1 | `C8K-3D1A8960-6E76-532C-DA93-50626FC5797E` | 9th row (the first SD-WAN chassis) |
+    | Edge2 | `C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD` | 11th row (the second SD-WAN chassis) |
+
+    The quickest way to find a row: type the start of the chassis number (`C8K-3D1A`, `C8K-D4CE`) into **Search
+    Table**, then copy that row's **Serial No./Token**. Do **not** use the first rows (`C8K-E5FA...`,
+    `C8K-C8F8...`, ...): they are SD-Routing chassis.
 
     *Send to Controllers* pushes the list to the Validator (`show orchestrator valid-vedges`) and to the Controller
     (`show control valid-vedges`).
@@ -678,7 +682,8 @@ steps:
     ```
 
     **Root certificate and activation** (exec mode, not part of the commit). Copy the root certificate from the
-    Manager, install it, then activate the edge with **its chassis number and the token** from the WAN Edge List:
+    Manager, install it, then activate the edge with **its chassis number and the token** from the WAN Edge List
+    (Edge1: the row `C8K-3D1A8960-6E76-532C-DA93-50626FC5797E`, the 9th row; search `C8K-3D1A`):
 
     ```
     copy scp://admin@172.16.0.1/ROOTCA.pem bootflash:ROOTCA.pem
@@ -761,7 +766,8 @@ steps:
     to controller mode first (`enable`, `controller-mode enable`, wait for the reload, log in as admin/admin), as in
     step 6, including `no logging console`. You can start Edge2's switch while you work on Edge1, to overlap the
     reloads. It uses
-    Edge2's chassis number from step 5 (`C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD`) and that row's token. A
+    Edge2's chassis number from step 5 (`C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD`, the 11th row; search
+    `C8K-D4CE`) and that row's token. A
     chassis number can only be used by one edge.
 
     ```
