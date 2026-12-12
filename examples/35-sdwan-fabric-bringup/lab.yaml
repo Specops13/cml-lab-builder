@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '10'
+version: '11'
 nodes:
 - name: Manager
   kind: router
@@ -581,12 +581,17 @@ steps:
     C8000V rows. Each has a **chassis number** and a one-time **token**. The token column is hidden by default
     (20.16): click the **gear icon** at the top right of the table (next to *Export*) and tick **Serial No./Token**.
     If your release has no such column, use the row's **...** > **Generate Bootstrap Configuration** > *Cloud-Init*
-    instead: the token is the `otp :` value. Edge1 uses the first chassis and Edge2 the second:
+    instead: the token is the `otp :` value.
+
+    **Use these two chassis, not the first rows.** The file registers some chassis as **SD-Routing** devices
+    (autonomous mode, managed by the Manager without the SD-WAN overlay); an SD-WAN edge activated with one of those
+    shows *Device mode validation failed! Expected Device mode is SD-Routing* and never joins the overlay. These two
+    are SD-WAN chassis:
 
     | Edge | Chassis number |
     |---|---|
-    | Edge1 | `C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA` |
-    | Edge2 | `C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F` |
+    | Edge1 | `C8K-3D1A8960-6E76-532C-DA93-50626FC5797E` |
+    | Edge2 | `C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD` |
 
     *Send to Controllers* pushes the list to the Validator (`show orchestrator valid-vedges`) and to the Controller
     (`show control valid-vedges`).
@@ -603,8 +608,8 @@ steps:
     device: Validator
     command: show orchestrator valid-vedges | tab
     match:
-    - C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA
-    - C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F
+    - C8K-3D1A8960-6E76-532C-DA93-50626FC5797E
+    - C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD
     hint: Upload serialFile.viptela with "Validate ... and send to controllers" ticked; the organization name must be cml-sdwan-lab-tool.
 - id: edge1-onboard
   title: 'Edge1: system, transport, root certificate and activation'
@@ -678,7 +683,7 @@ steps:
     ```
     copy scp://admin@172.16.0.1/ROOTCA.pem bootflash:ROOTCA.pem
     request platform software sdwan root-cert-chain install bootflash:ROOTCA.pem
-    request platform software sdwan vedge_cloud activate chassis-number C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA token <token>
+    request platform software sdwan vedge_cloud activate chassis-number C8K-3D1A8960-6E76-532C-DA93-50626FC5797E token <token>
     ```
 
     If the `copy` fails (no SCP access to the Manager), write the file by hand instead: run `cat ROOTCA.pem` in the
@@ -720,7 +725,7 @@ steps:
   - device: Edge1
     command: show sdwan control local-properties
     expect: system-ip 10.255.0.11, site-id 10, organization-name cml-sdwan-lab-tool, root-ca-chain-status Installed,
-      certificate-status Installed, chassis-num/unique-id C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA.
+      certificate-status Installed, chassis-num/unique-id C8K-3D1A8960-6E76-532C-DA93-50626FC5797E.
   - device: Edge1
     command: show sdwan control connections
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up over color biz-internet.'
@@ -756,13 +761,13 @@ steps:
     to controller mode first (`enable`, `controller-mode enable`, wait for the reload, log in as admin/admin), as in
     step 6, including `no logging console`. You can start Edge2's switch while you work on Edge1, to overlap the
     reloads. It uses
-    the **second** chassis number of the list (`C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F`) and that row's token. A
+    Edge2's chassis number from step 5 (`C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD`) and that row's token. A
     chassis number can only be used by one edge.
 
     ```
     copy scp://admin@172.16.0.1/ROOTCA.pem bootflash:ROOTCA.pem
     request platform software sdwan root-cert-chain install bootflash:ROOTCA.pem
-    request platform software sdwan vedge_cloud activate chassis-number C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F token <token>
+    request platform software sdwan vedge_cloud activate chassis-number C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD token <token>
     ```
 
     In the GUI, **Monitor > Devices** now lists both edges as reachable, with their site IDs.

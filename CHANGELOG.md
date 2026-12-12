@@ -41,6 +41,11 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   text and in the config *Apply this step for me* sends.
   Pack version 10: step 5 says where the token is on Manager 20.16 (the *Serial No./Token* column is hidden; add it
   with the table's gear icon), with the bootstrap file's `otp` as the fallback.
+  Pack version 11: **the edges used SD-Routing chassis.** In Cisco's lab serial file, entries marked
+  `device_mode: AUTONOMOUS` (including the first two, which the lab used) are registered as SD-Routing devices. An
+  SD-WAN edge activated with one showed *Device mode validation failed! Expected Device mode is SD-Routing* and never
+  joined the overlay (empty OMP/BFD). Edge1/Edge2 now use the SD-WAN chassis `C8K-3D1A8960-...` and `C8K-D4CE7174-...`;
+  step 5 explains the difference.
 
 ## [3.4.0] - 2026-12-11
 ### Added

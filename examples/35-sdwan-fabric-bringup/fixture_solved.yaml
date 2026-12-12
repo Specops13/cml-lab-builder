@@ -80,7 +80,7 @@ Validator:
                     Public-Key: (2048 bit)
   show orchestrator connections | tab: "                                                                                             PEER                                          PEER                                                                    \n      PEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nINDEX TYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n0     vsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3             \
     \                 12346 cml-sdwan-lab-tool      default         No    up     0:00:12:40  \n1     vmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      default         No    up     0:00:14:02  \n"
-  show orchestrator valid-vedges | tab: "CHASSIS NUMBER                            SERIAL NUMBER                             VALIDITY  ORG                  \n------------------------------------------------------------------------------------------------------------------\nC8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA  3A0C7E21                                  valid     cml-sdwan-lab-tool \nC8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F  3A0C7E22                                  valid     cml-sdwan-lab-tool \nC8K-707E5133-7BE8-3824-8FCF-BAEBE93DB7E0  9f1c2d0e6b7a48d0a1e5c3b2f4d6e8a1          valid     cml-sdwan-lab-tool \n"
+  show orchestrator valid-vedges | tab: "CHASSIS NUMBER                            SERIAL NUMBER                             VALIDITY  ORG                  \n------------------------------------------------------------------------------------------------------------------\nC8K-3D1A8960-6E76-532C-DA93-50626FC5797E  3A0C7E21                                  valid     cml-sdwan-lab-tool \nC8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD  3A0C7E22                                  valid     cml-sdwan-lab-tool \nC8K-707E5133-7BE8-3824-8FCF-BAEBE93DB7E0  9f1c2d0e6b7a48d0a1e5c3b2f4d6e8a1          valid     cml-sdwan-lab-tool \n"
 Controller:
   show running-config system: |
     system
@@ -148,7 +148,7 @@ Edge1:
     protocol                          dtls
     tls-port                          0
     system-ip                         10.255.0.11
-    chassis-num/unique-id             C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA
+    chassis-num/unique-id             C8K-3D1A8960-6E76-532C-DA93-50626FC5797E
     serial-num                        012D7C5A
     subject-serial-num                N/A
     enterprise-serial-num             No certificate installed
@@ -190,7 +190,7 @@ Edge2:
     protocol                          dtls
     tls-port                          0
     system-ip                         10.255.0.12
-    chassis-num/unique-id             C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F
+    chassis-num/unique-id             C8K-D4CE7174-5261-7E6F-91EA-4926BCF4C2DD
     serial-num                        012D7C5A
     subject-serial-num                N/A
     enterprise-serial-num             No certificate installed
