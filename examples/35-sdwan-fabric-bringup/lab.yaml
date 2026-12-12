@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '3'
+version: '4'
 nodes:
 - name: Manager
   kind: router
@@ -472,7 +472,9 @@ steps:
     device: Manager
     command: show interface vpn 512
     match:
-    - ^\s*512\s+eth0\s+ipv4\s+\d+\.\d+\.\d+\.\d+/\d+\s+Up\s+Up
+    # list layout (console, narrow terminal) or table layout (wide terminal)
+    - (?:interface vpn 512 interface eth0 af-type ipv4\s*\n(?:[ \t]+.*\n)*?[ \t]+ip-address\s+\d+\.\d+\.\d+\.\d+/\d+)|(?:^\s*512\s+eth0\s+ipv4\s+\d+\.\d+\.\d+\.\d+/\d+\s+Up\s+Up)
+    - (?:interface vpn 512 interface eth0 af-type ipv4\s*\n(?:[ \t]+.*\n)*?[ \t]+if-oper-status\s+Up\b)|(?:^\s*512\s+eth0\s+ipv4\s+\S+\s+Up\s+Up)
     hint: vpn 512 / interface eth0 / ip dhcp-client / no shutdown on the Manager; the LAN connector must be on a bridge with DHCP.
   - id: manager-root
     description: Manager trusts the lab root CA (Enterprise Root Certificate imported)
