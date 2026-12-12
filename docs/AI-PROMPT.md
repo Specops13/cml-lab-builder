@@ -356,6 +356,27 @@ A node can ask for a specific CML node definition instead of the platform's rout
 - Other nodes in the same lab (IOL/IOSv hosts) keep using `%ifN%` placeholders as usual.
 - The build fails early with a clear message when the CML server doesn't have the node definition.
 
+### Catalyst SD-WAN and the external connector (3.4.0)
+`definition: cat-sdwan-manager`, `cat-sdwan-validator`, `cat-sdwan-controller` (Viptela OS) and `cat-sdwan-edge`
+(Catalyst 8000v in controller mode), from CML's supplemental reference-platform ISO; `definition: external_connector`
+(CML's external connector).
+- Ports: Manager and Controller `eth0`-`eth3` on slots 0-3; Validator `ge0/0`-`ge0/3` on slots 1-4 (its `eth0`, VPN 512,
+  is created unconnected on slot 0); edge `GigabitEthernet1`-`4` (short `Gi1`); external connector one port (`port`).
+- Day-0 configs are used **verbatim**: Manager/Validator/Controller take cloud-init user-data (`#cloud-config` with
+  `/etc/confd/init/zcloud.xml` holding `<host-name>` and the admin user, see `examples/35-sdwan-fabric-bringup`), an
+  edge may be empty (it boots unconfigured in controller mode), an external connector's config is one line naming the
+  bridge (`System Bridge`, `NAT`, ...). No hostname lines are added, solution configs are never appended, snapshots
+  skip these nodes.
+- Logins: `admin` / `C1sco-SDWAN-Lab1` (`platforms.SDWAN_PASSWORD`). Put it in the controllers' day-0 (sha512-crypt in
+  zcloud.xml); the app answers an edge's forced first-login password change with it.
+- Checks are **live only** (CML cannot extract a Viptela OS config, and extracting an edge's replaces its day-0 file):
+  Viptela OS commands (`show control connections`, `show orchestrator connections`, `show running-config system`; no
+  `ping`, it does not stop by itself) and IOS XE SD-WAN commands (`show sdwan ...`, `ping vrf ...`).
+- Step `config:` is pushed with `config` + `commit` (Viptela OS) or `config-transaction` + `commit` (edges); a rejected
+  line or a failed commit aborts the whole transaction. GUI work and `request ...` exec commands go in the explanation.
+- External connectors are never configured or graded; don't reference them in steps or checks.
+- Sizing: Manager 32 GB / 10 vCPUs, Controller 4 GB / 2, Validator 2 GB / 2, edge 5 GB / 4 (CML defaults).
+
 ## Walkthrough labs (`type: walkthrough`)
 A walkthrough is a guided build instead of a challenge: ordered steps, each with an explanation, the exact config per
 device, verification commands with what good output looks like, and checks for **Check this step**. Walkthroughs have no
