@@ -635,8 +635,8 @@ steps:
     commit
     end
     ```
- *Apply this step for me*
-    needs controller mode, so do this part yourself first.
+
+    *Apply this step for me* needs controller mode, so do this part (the switch and the login) yourself first.
 
     **System and transport.** The transport interface is GigabitEthernet1. `Tunnel1` (tunnel mode sdwan) plus the
     `sdwan interface ... tunnel-interface` block make Gi1 a **TLOC** with the color `biz-internet`. *allow-service
