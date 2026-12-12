@@ -39,6 +39,8 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   Pack version 9: after the switch, a C8000v in CML floods the console with `%SMART_LIC-2-PLATFORM_ERROR ... udi_sn is
   empty` (no hardware serial number; harmless for SD-WAN). Steps 6 and 7 start with `no logging console`, both in the
   text and in the config *Apply this step for me* sends.
+  Pack version 10: step 5 says where the token is on Manager 20.16 (the *Serial No./Token* column is hidden; add it
+  with the table's gear icon), with the bootstrap file's `otp` as the fallback.
 
 ## [3.4.0] - 2026-12-11
 ### Added

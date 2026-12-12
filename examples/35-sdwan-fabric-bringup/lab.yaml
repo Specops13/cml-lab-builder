@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '9'
+version: '10'
 nodes:
 - name: Manager
   kind: router
@@ -578,8 +578,10 @@ steps:
 
     Download it, then in the GUI **Configuration > Devices > WAN Edge List > Upload WAN Edge List**, choose the
     file, tick **Validate the uploaded WAN Edge List and send to controllers**, and upload. The list now shows 30
-    C8000V rows. Each has a **chassis number** and a one-time **token** (the *Serial No./Token* column). Edge1 uses
-    the first chassis and Edge2 the second:
+    C8000V rows. Each has a **chassis number** and a one-time **token**. The token column is hidden by default
+    (20.16): click the **gear icon** at the top right of the table (next to *Export*) and tick **Serial No./Token**.
+    If your release has no such column, use the row's **...** > **Generate Bootstrap Configuration** > *Cloud-Init*
+    instead: the token is the `otp :` value. Edge1 uses the first chassis and Edge2 the second:
 
     | Edge | Chassis number |
     |---|---|
