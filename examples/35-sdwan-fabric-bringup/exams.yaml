@@ -45,3 +45,10 @@ steps:
   service-vpn:
   - ENCOR 1.2.b
   - CCIE-EI 2.2.c
+  gui-monitor:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a.i
+  - CCIE-EI 2.2.c
+  gui-troubleshoot:
+  - ENCOR 1.2.a
+  - CCIE-EI 2.2.a.i

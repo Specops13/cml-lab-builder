@@ -47,6 +47,12 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   joined the overlay (empty OMP/BFD). Edge1/Edge2 now use the SD-WAN chassis `C8K-3D1A8960-...` and `C8K-D4CE7174-...`;
   step 5 explains the difference.
   Pack version 12: steps 5-7 name each edge's row (9th and 11th) and the Search Table text to find it.
+- `35-sdwan-fabric-bringup` pack version 13: **two Manager GUI steps at the end** (11 steps).
+  - Step 10: Monitor > Overview, Monitor > Devices, the device dashboard's Control Connections, and **Real Time**
+    (Device Options: OMP Advertised Routes, OMP Received Routes, OMP Peers, BFD Sessions) on an edge and on the
+    Controller. Checked with the Controller's OMP peers.
+  - Step 11: SSH Terminal, Troubleshooting > Ping, Monitor > Logs (events, alarms), and a transport link shut and
+    restored on INET to watch BFD, control connections and alarms react. Checked with Edge2's BFD and VPN 10 ping.
 
 ## [3.4.0] - 2026-12-11
 ### Added

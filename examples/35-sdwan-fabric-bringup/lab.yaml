@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '12'
+version: '13'
 nodes:
 - name: Manager
   kind: router
@@ -239,7 +239,9 @@ task: |
   for the whole lab, and a **System Bridge** (bridge0) on your LAN so you can reach the Manager GUI. No Cisco Smart
   Account is needed. Manager takes 20-40 minutes to boot the first time, and the edges about 10 minutes.
 
-  Most of this lab happens on the device CLIs and in the Manager GUI. The app checks every step over the consoles.
+  Most of this lab happens on the device CLIs and in the Manager GUI; steps 10 and 11 tour the GUI you run the fabric
+  with (dashboards, Real Time OMP routes, SSH terminal, ping, logs, a failure to watch). The app checks every step
+  over the consoles.
   *Apply this step for me* only does the CLI configuration in steps 2, 6, 7 and 9; the GUI and `request` commands are
   always yours.
 steps:
@@ -945,6 +947,129 @@ steps:
     command: ping vrf 10 10.20.1.1 source Loopback10
     min_success: 60
     hint: Both edges need Loopback10 in VRF 10, OMP routes (C,I,R) and an up BFD session between them.
+- id: gui-monitor
+  title: 'Manager GUI: dashboards, the device view and Real Time (OMP routes)'
+  explain: |
+    Everything you checked on the CLI is also in the Manager GUI. This step is a tour of the screens you use every
+    day to watch a fabric. Menu names here are from Manager 20.16; they move a little between releases.
+
+    **1. The fabric at a glance: Monitor > Overview.** The dashboard tiles summarize the control components (Manager,
+    Validator, Controller), the WAN edges and their reachability, certificate status, site health and transport
+    health. A red number is a link: click it to see which device is affected.
+
+    **2. Every device: Monitor > Devices.** The table lists each device with its hostname, system IP, site ID, device
+    model and reachability. Edge1 and Edge2 should show as reachable, with site IDs 10 and 20. The **...** at the
+    end of a row opens the device dashboard, Real Time, or **Tools > SSH Terminal** for that device.
+
+    **3. One device: click Edge1's hostname.** The device dashboard opens. Its **left pane** groups the views. Open
+    **Control Connections**: the DTLS sessions to the Controller and the Manager, the same as `show sdwan control
+    connections`.
+
+    **4. Real Time: the GUI's show commands.** In the left pane, click **Real Time**. In **Device Options**, type
+    `OMP` and pick an entry. Each one runs the matching show command on the device and shows the result as a table
+    (OMP route tables can be downloaded as CSV/JSON):
+    - **OMP Advertised Routes** on Edge1: what Edge1 sends to the Controller. That is its own VPN 10 prefix,
+      10.10.1.1/32, and it is the answer to "what is this site advertising?".
+    - **OMP Received Routes** on Edge1: what the Controller reflected to it, 10.20.1.1/32 from Edge2's TLOC
+      10.255.0.12, the same as `show sdwan omp routes vpn 10`.
+    - **OMP Peers**: the Controller, 10.255.0.3.
+    - Type `BFD` for **BFD Sessions** (the IPsec tunnel to Edge2), or `Control` for the control connections.
+
+    **5. The Controller's point of view.** Back in Monitor > Devices, open the **Controller** (it is under the
+    control components) > Real Time > **OMP Peers**: both edges, 10.255.0.11 (site 10) and 10.255.0.12 (site 20), as
+    `vedge` peers. **OMP Received Routes** on the Controller lists both loopbacks, because the Controller holds the
+    whole overlay routing table and reflects it to the edges.
+
+    The verify commands below are the CLI equivalents: compare them with what the GUI shows.
+  verify:
+  - device: Controller
+    command: show omp peers | tab
+    expect: 10.255.0.11 (site 10) and 10.255.0.12 (site 20), type vedge, state up, with routes received/installed/sent.
+  - device: Edge1
+    command: show sdwan omp routes vpn 10
+    expect: 10.10.1.1/32 from 0.0.0.0 (its own, the OMP Advertised Routes view) and 10.20.1.1/32 from 10.255.0.3 (OMP
+      Received Routes).
+  - device: Edge1
+    command: show sdwan control connections
+    expect: The same sessions as the device dashboard's Control Connections view.
+  checks:
+  - id: controller-omp-edge1
+    description: The Controller has an OMP session with Edge1 (site 10)
+    device: Controller
+    command: show omp peers | tab
+    match:
+    - ^\s*10\.255\.0\.11\s+vedge\b.*\bup\b
+    hint: Edge1 needs its control connection to the Controller (step 6).
+  - id: controller-omp-edge2
+    description: The Controller has an OMP session with Edge2 (site 20)
+    device: Controller
+    command: show omp peers | tab
+    match:
+    - ^\s*10\.255\.0\.12\s+vedge\b.*\bup\b
+    hint: Edge2 needs its control connection to the Controller (step 7).
+- id: gui-troubleshoot
+  title: 'Manager GUI: SSH terminal, ping, logs, and a failure to watch'
+  explain: |
+    The Manager is also where you troubleshoot: you run commands, test reachability and read what happened, without
+    logging in to each device.
+
+    **1. SSH Terminal.** In **Monitor > Devices**, open Edge2's row **...** > **SSH Terminal** (also under
+    **Tools > SSH Terminal**). Log in as `admin` / `C1sco-SDWAN-Lab1` and run `show sdwan bfd sessions`. The Manager
+    reaches the edge over the overlay, so this works for edges you could never reach directly.
+
+    **2. Ping from the GUI.** Open Edge2's device dashboard and, in the left pane, **Troubleshooting** > **Ping**.
+    Choose **VPN 10**, source interface **Loopback10**, destination **10.10.1.1** (Edge1's VPN 10 loopback), and
+    start.
+    It is the same as `ping vrf 10 10.10.1.1 source Loopback10` on Edge2. **Trace Route** sits next to it.
+
+    **3. Logs: Monitor > Logs.** **Events** lists what devices reported: control connection state changes, BFD
+    sessions coming up, OMP peers, certificate installs. Filter on Edge1 or Edge2 to see their onboarding in order.
+    **Alarms** are the correlated, severity-ranked problems the dashboard counts. The red licensing banner is one of
+    them, expected in a lab without a Smart Account.
+
+    **4. Break it and watch.** On **INET**, shut Edge2's transport link and see the fabric react:
+
+    ```
+    configure terminal
+    interface Ethernet0/2
+     shutdown
+    end
+    ```
+
+    Within a few seconds Edge2's BFD session and its control connections go down (they share that link). Look at
+    **Monitor > Overview** (an edge is unreachable) and **Monitor > Logs > Alarms / Events** (*BFD session down*,
+    *control connection down*). Then repair it:
+
+    ```
+    configure terminal
+    interface Ethernet0/2
+     no shutdown
+    end
+    ```
+
+    Watch the control connections, BFD and OMP come back (about a minute). The alarms clear, and the checks below pass
+    again.
+  verify:
+  - device: Edge2
+    command: show sdwan bfd sessions
+    expect: 10.255.0.11, site 10, state up (after the link is back).
+  - device: Edge2
+    command: ping vrf 10 10.10.1.1 source Loopback10
+    expect: Success rate is 100 percent, the same test as the GUI ping.
+  checks:
+  - id: edge2-bfd-edge1
+    description: Edge2's BFD session to Edge1 is up (link repaired)
+    device: Edge2
+    command: show sdwan bfd sessions
+    match:
+    - ^\s*10\.255\.0\.11\s+10\s+up\b
+    hint: no shutdown on INET Ethernet0/2, then wait a minute for the control connections and BFD.
+  - id: edge2-edge1-ping
+    description: Edge2 reaches Edge1's VPN 10 loopback over the overlay
+    device: Edge2
+    command: ping vrf 10 10.10.1.1 source Loopback10
+    min_success: 60
+    hint: The INET link to Edge2 must be up and both edges must have their VPN 10 loopbacks (step 9).
 solution_summary: |
   **What you built**
 
@@ -961,6 +1086,9 @@ solution_summary: |
     Gi1 as TLOC (Tunnel1, color biz-internet, IPsec), the root certificate, and
     `request platform software sdwan vedge_cloud activate chassis-number ... token ...`.
   - **Overlay:** OMP edge-to-Controller, IPsec + BFD edge-to-edge, VPN 10 loopbacks reachable across sites.
+  - **Manager GUI:** Monitor > Overview, Monitor > Devices and the device dashboard, Real Time (OMP Advertised /
+    Received Routes, OMP Peers, BFD Sessions), SSH Terminal, Troubleshooting > Ping, Monitor > Logs (events and
+    alarms) while a transport link fails and recovers.
 
   **Why it works:** the Validator authenticates everything first (org name, certificate, allowed list) and tells
   devices where the Manager and Controllers are. The Controller is the OMP route reflector. The data plane is direct

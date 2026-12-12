@@ -858,7 +858,7 @@ lists IS-IS). It is IOL-only, installs in any 3.x app (it is in the online libra
 ### Walkthrough added in 3.4.0: Catalyst SD-WAN (needs app 3.4.0)
 | Lab | Nodes / RAM | Covers (examples) |
 |---|---|---|
-| `35-sdwan-fabric-bringup`: a Catalyst SD-WAN fabric from empty nodes. Manager, Validator and Controller on the CLI (system IP, site ID, org name, vBond, VPN 0/512, tunnel interfaces), an enterprise root CA with openssl, controller CSRs signed and installed, the WAN edge list, two Catalyst 8000v edges activated with chassis number and token, OMP, BFD and a service VPN | SD-WAN Manager + Validator + Controller + 2 C8000v SD-WAN edges + 2 IOL + external connector, ~50 GB, 24 vCPUs | ENCOR 1.2, 1.2.a/b, CCIE-EI 2.2.a (management, orchestration, control planes), 2.2.b.iv/v (system and transport configuration), 2.2.c (OMP) |
+| `35-sdwan-fabric-bringup`: a Catalyst SD-WAN fabric from empty nodes. Manager, Validator and Controller on the CLI (system IP, site ID, org name, vBond, VPN 0/512, tunnel interfaces), an enterprise root CA with openssl, controller CSRs signed and installed, the WAN edge list, two Catalyst 8000v edges activated with chassis number and token, OMP, BFD and a service VPN, then a tour of the Manager GUI (dashboards, Real Time OMP advertised/received routes, SSH terminal, ping, logs and alarms during a link failure) | SD-WAN Manager + Validator + Controller + 2 C8000v SD-WAN edges + 2 IOL + external connector, ~50 GB, 24 vCPUs | ENCOR 1.2, 1.2.a/b, CCIE-EI 2.2.a (management, orchestration, control planes), 2.2.b.iv/v (system and transport configuration), 2.2.c (OMP) |
 
 What the lab needs:
 - **The Catalyst SD-WAN images** from CML's *supplemental* reference-platform ISO (node definitions `cat-sdwan-manager`,
