@@ -20,11 +20,9 @@ steps:
   - CCIE-EI 2.2.a
   - CCIE-EI 2.2.b.iv
   - CCIE-EI 2.2.b.v
-  root-ca:
+  pki-settings:
   - ENCOR 1.2.a
   - CCIE-EI 2.2.a
-  manager-gui:
-  - ENCOR 1.2.a
   - CCIE-EI 2.2.a.i
   control-certs:
   - ENCOR 1.2.a

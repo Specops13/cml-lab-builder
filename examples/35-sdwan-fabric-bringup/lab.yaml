@@ -13,7 +13,7 @@ summary: Bring up a Catalyst SD-WAN fabric in CML step by step, starting from em
   components on the CLI, build an enterprise root CA, sign their certificates, load the WAN edge list, onboard two
   Catalyst 8000v edges, then verify OMP and BFD and ping across a service VPN.
 author: CML Lab Builder
-version: '2'
+version: '3'
 nodes:
 - name: Manager
   kind: router
@@ -229,7 +229,7 @@ task: |
   | Edge2 | WAN edge (C8000v, controller mode) | 10.255.0.12 | 20 | Gi1 172.16.2.12/24, gw .254 |
 
   **Organization name:** `cml-sdwan-lab-tool`. It must be exactly this, because the signed WAN edge list you upload
-  in step 6 (Cisco's own lab serial file) belongs to that organization. **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every
+  in step 5 (Cisco's own lab serial file) belongs to that organization. **Logins:** `admin` / `C1sco-SDWAN-Lab1` on every
   SD-WAN node. The edges ask you to change the default admin/admin at their first login: the app types this password
   for you when it opens an edge.
 
@@ -239,7 +239,7 @@ task: |
   Account is needed. Manager takes 20-40 minutes to boot the first time, and the edges about 10 minutes.
 
   Most of this lab happens on the device CLIs and in the Manager GUI. The app checks every step over the consoles.
-  *Apply this step for me* only does the CLI configuration in steps 2, 7, 8 and 10; the GUI and `request` commands are
+  *Apply this step for me* only does the CLI configuration in steps 2, 6, 7 and 9; the GUI and `request` commands are
   always yours.
 steps:
 - id: baseline
@@ -282,8 +282,8 @@ steps:
     **VPN 512** is out-of-band management: here, the Manager's eth0 gets an address from your LAN through the
     System Bridge, so you can open its GUI.
 
-    The Validator says `vbond 172.16.0.2 local vbond-only`: *local* makes this device the Validator, and *vbond-only*
-    stops it from also acting as an edge.
+    The Validator says `vbond 172.16.0.2 local`: *local* makes this device the Validator (it answers on that
+    address instead of contacting it).
 
     Viptela OS has a commit-based CLI: `config`, the lines, then `commit and-quit`. Nothing takes effect until the
     commit. Manager:
@@ -318,7 +318,8 @@ steps:
     The Validator and the Controller follow the same pattern with their own addresses. The Validator uses `ge0/0`
     (its eth0 is VPN 512, left unused here) with `encapsulation ipsec` and `allow-service all`. The Manager and the
     Controller have **no** `encapsulation` under `tunnel-interface`: they only run DTLS/TLS control connections and
-    never build IPsec data tunnels. The Validator and the edges do take it. Check reachability with
+    never build IPsec data tunnels. The Validator and the edges need it: on the Validator the commit aborts
+    without it (*too few ... tunnel-interface encapsulation*). Check reachability with
     `ping vpn 0 172.16.0.254` on each (Ctrl-C stops it).
   config:
     Manager: |
@@ -347,7 +348,7 @@ steps:
        system-ip 10.255.0.2
        site-id 100
        organization-name cml-sdwan-lab-tool
-       vbond 172.16.0.2 local vbond-only
+       vbond 172.16.0.2 local
       vpn 0
        interface ge0/0
         ip address 172.16.0.2/24
@@ -377,10 +378,10 @@ steps:
     expect: system-ip 10.255.0.1, site-id 100, organization-name cml-sdwan-lab-tool, vbond 172.16.0.2.
   - device: Validator
     command: show running-config system
-    expect: vbond 172.16.0.2 local vbond-only.
+    expect: vbond 172.16.0.2 local.
   - device: Manager
     command: show interface vpn 512
-    expect: eth0 Up with an address from your LAN (DHCP). That is where the GUI is (step 4).
+    expect: eth0 Up with an address from your LAN (DHCP). That is where the GUI is (step 3).
   checks:
   - id: manager-system
     description: Manager has its system identity and VPN 0 address
@@ -399,8 +400,8 @@ steps:
     match:
     - ^\s*system-ip\s+10\.255\.0\.2\s*$
     - ^\s*organization-name\s+"?cml-sdwan-lab-tool"?\s*$
-    - ^\s*vbond\s+172\.16\.0\.2\s+local\s+vbond-only\s*$
-    hint: The Validator needs vbond 172.16.0.2 local vbond-only (its own address, marked local).
+    - ^\s*vbond\s+172\.16\.0\.2\s+local\b
+    hint: The Validator needs vbond 172.16.0.2 local (its own address, marked local).
   - id: controller-system
     description: Controller has system-ip 10.255.0.3 and points at the Validator
     device: Controller
@@ -419,15 +420,16 @@ steps:
     - ^\s*ip address 172\.16\.0\.3/24\s*$
     - ^\s*tunnel-interface\s*$
     hint: vpn 0 / interface eth1 / ip address 172.16.0.3/24 / tunnel-interface / no shutdown
-- id: root-ca
-  title: 'Enterprise root CA on the Manager, root certificate on all three'
+- id: pki-settings
+  title: 'Enterprise root CA and the Manager''s certificate settings'
   explain: |
-    Every control connection is DTLS (or TLS), and both ends authenticate with certificates. They trust a **root
-    CA**, and every device must hold the same root certificate. Production uses Cisco PKI (it needs a Smart Account)
-    or your enterprise CA. In this lab you make a small **enterprise root CA** with openssl in the Manager's Linux
-    shell (`vshell`). The CA's organization is the SD-WAN organization name.
+    Every control connection is DTLS (or TLS), and both ends authenticate with certificates signed by a **root CA**
+    they all trust. The Manager offers several *Controller Certificate Authorization* modes. **Cisco PKI** is the
+    default, and it needs a Smart Account: with it, *Generate CSR* goes to Cisco. This lab uses **Enterprise Root
+    Certificate**: you run the CA, the Manager creates the CSRs, and you sign them. It needs no Smart Account.
 
-    On the **Manager**:
+    **1. Create the root CA** in the Manager's Linux shell (`vshell`). The CA's organization is the SD-WAN
+    organization name:
 
     ```
     vshell
@@ -435,68 +437,35 @@ steps:
     openssl req -x509 -new -nodes -key ROOTCA.key -sha256 -days 3650 -subj "/C=US/ST=FL/L=Orlando/O=cml-sdwan-lab-tool/CN=CML-SDWAN-LAB-ROOT" -out ROOTCA.pem
     cat ROOTCA.pem
     exit
-    request root-cert-chain install /home/admin/ROOTCA.pem
     ```
 
-    Keep the `cat ROOTCA.pem` output (from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`), because you
-    paste it into the GUI in step 4. On the **Validator** and the **Controller**, fetch the file over VPN 0 with SCP
-    and install it. Answer `yes` to the host key question and give the admin password:
+    Copy the `cat ROOTCA.pem` output, from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----` inclusive.
+    The files stay in `/home/admin` on the Manager; the edges fetch `ROOTCA.pem` from there in step 6. `ROOTCA.key`
+    never leaves the Manager: whoever holds it can sign a certificate the whole fabric trusts.
 
-    ```
-    request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
-    ```
+    **2. Open the GUI.** Find the Manager's VPN 512 address with `show interface vpn 512` (eth0), browse to
+    `https://<that address>`, accept the self-signed certificate warning, and log in as `admin` /
+    `C1sco-SDWAN-Lab1`. The GUI can take several minutes after boot to answer.
 
-    `ROOTCA.key` never leaves the Manager: whoever holds it can sign a certificate the whole fabric trusts.
-  verify:
-  - device: Validator
-    command: show certificate root-ca-cert
-    expect: 'A certificate whose Subject and Issuer are O=cml-sdwan-lab-tool, CN=CML-SDWAN-LAB-ROOT.'
-  - device: Controller
-    command: show certificate root-ca-cert
-    expect: The same root certificate.
-  checks:
-  - id: manager-root
-    description: Manager has the lab root CA installed
-    device: Manager
-    command: show certificate root-ca-cert
-    match:
-    - CN ?= ?CML-SDWAN-LAB-ROOT
-    hint: In vshell create ROOTCA.pem, exit, then request root-cert-chain install /home/admin/ROOTCA.pem
-  - id: validator-root
-    description: Validator has the lab root CA installed
-    device: Validator
-    command: show certificate root-ca-cert
-    match:
-    - CN ?= ?CML-SDWAN-LAB-ROOT
-    hint: request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
-  - id: controller-root
-    description: Controller has the lab root CA installed
-    device: Controller
-    command: show certificate root-ca-cert
-    match:
-    - CN ?= ?CML-SDWAN-LAB-ROOT
-    hint: request root-cert-chain install scp://admin@172.16.0.1:/home/admin/ROOTCA.pem vpn 0
-- id: manager-gui
-  title: 'Manager GUI: organization, Validator and certificate authorities'
-  explain: |
-    Find the Manager's VPN 512 address with `show interface vpn 512` (eth0) and open `https://<that address>` in
-    your browser. Accept the self-signed certificate warning and log in as `admin` / `C1sco-SDWAN-Lab1`. The GUI can
-    take several minutes after boot before it answers. Then go to **Administration > Settings**. Labels and
-    grouping vary a little between releases; 20.12 and later group them under *System* and *Certificates*.
+    **3. Administration > Settings**, in this order (each row has an **Edit** link):
+    - **Organization Name:** shows `cml-sdwan-lab-tool` (set on the CLI). Confirm it if asked.
+    - **Validator** (older releases: vBond): `172.16.0.2`, port `12346`.
+    - **Controller Certificate Authorization:** select **Enterprise Root Certificate** (confirm **Proceed** when it
+      asks about changing the method), paste the whole `ROOTCA.pem` into the *Certificate* box, and click **Import &
+      Save**. Leave *Set CSR Properties* unticked. This must happen **before** any CSR is generated: with the default
+      Cisco PKI mode, *Generate CSR* asks for a Smart Account.
+    - **WAN Edge Cloud Certificate Authorization:** **Automated** (the Manager signs the certificates of virtual edges
+      such as the Catalyst 8000v when they join), not *Enterprise*.
 
-    - **Organization Name:** shows `cml-sdwan-lab-tool` (from the CLI). Confirm it if asked.
-    - **Validator:** `172.16.0.2`, port `12346`.
-    - **Controller Certificate Authorization:** **Enterprise Root Certificate**. Paste the whole `ROOTCA.pem` and
-      save. The Manager now signs nothing itself for controllers: it creates CSRs, and you sign them with your CA
-      (step 5).
-    - **WAN Edge Cloud Certificate Authorization:** **Automated** (Manager-signed). Virtual edges such as the
-      Catalyst 8000v get their certificates from the Manager automatically when they join (steps 7 and 8).
-
-    Nothing to configure on the CLI in this step. The check confirms that the GUI's address is there.
+    After *Import & Save*, the Manager installs the root chain on itself, and on every control component you add in
+    step 4, automatically. Do not install it by hand on the Validator or the Controller.
   verify:
   - device: Manager
     command: show interface vpn 512
-    expect: eth0 in VPN 512, admin and oper Up, with an IPv4 address from your LAN.
+    expect: eth0 in VPN 512, admin and oper Up, with an IPv4 address from your LAN (the GUI address).
+  - device: Manager
+    command: show certificate root-ca-cert
+    expect: 'After Import & Save: a certificate with Subject and Issuer O=cml-sdwan-lab-tool, CN=CML-SDWAN-LAB-ROOT.'
   checks:
   - id: manager-vpn512
     description: Manager's VPN 512 interface (GUI access) has an address and is up
@@ -505,37 +474,53 @@ steps:
     match:
     - ^\s*512\s+eth0\s+ipv4\s+\d+\.\d+\.\d+\.\d+/\d+\s+Up\s+Up
     hint: vpn 512 / interface eth0 / ip dhcp-client / no shutdown on the Manager; the LAN connector must be on a bridge with DHCP.
+  - id: manager-root
+    description: Manager trusts the lab root CA (Enterprise Root Certificate imported)
+    device: Manager
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: Administration > Settings > Controller Certificate Authorization > Enterprise Root Certificate, paste ROOTCA.pem, Import & Save.
 - id: control-certs
   title: 'Add the Validator and Controller, sign the three certificates'
   explain: |
-    **Add the control components** in **Configuration > Devices > Control Components** (older releases:
-    *Configuration > Devices > Controllers*) with **Add Validator** and **Add Controller**:
-    - Validator: `172.16.0.2`, admin / `C1sco-SDWAN-Lab1`, tick **Generate CSR**.
-    - Controller: `172.16.0.3`, same login, protocol DTLS, tick **Generate CSR**.
+    **Add the control components** in **Configuration > Devices**, on the **Control Components** tab (older
+    releases: *Controllers*), with **Add Validator** and **Add Controller**:
+    - Validator: `172.16.0.2`, admin / `C1sco-SDWAN-Lab1`. Leave *Generate CSR* unticked (you generate all three
+      CSRs in one place below).
+    - Controller: `172.16.0.3`, same login, protocol DTLS, *Generate CSR* unticked.
 
-    The Manager reaches them over VPN 0 with NETCONF/SSH. That is what `allow-service sshd` and `netconf` were for.
+    The Manager reaches them over VPN 0 with NETCONF/SSH (that is what `allow-service sshd` and `netconf` were for),
+    and it installs the root CA on them.
 
-    **Generate the Manager's own CSR** in **Configuration > Certificates > Control Components**: on the Manager's
-    row, choose *Generate CSR*.
+    **Generate the CSRs** in **Configuration > Certificates**, on the **Control Components** tab (older releases:
+    *Controllers*). On each row (Manager, Validator, Controller), choose **...** > **Generate CSR**, then copy or
+    download the CSR (later: **...** > **View CSR**). A download may be named `undefined.csr`: rename it.
 
-    **Sign each CSR** (Manager, Validator, Controller): on the device's row choose *View CSR* and copy it. In the
-    Manager's `vshell`, save it to a file and sign it with your root CA:
+    **Sign each CSR** with your root CA in the Manager's `vshell`, one certificate per device:
 
     ```
     vshell
-    cat > validator.csr          # paste the CSR, then press Enter and Ctrl-D
-    openssl x509 -req -in validator.csr -CA ROOTCA.pem -CAkey ROOTCA.key -CAcreateserial -out validator.crt -days 2000 -sha256
-    cat validator.crt
+    cat > manager.csr          # paste the Manager's CSR, then Enter and Ctrl-D
+    openssl x509 -req -in manager.csr -CA ROOTCA.pem -CAkey ROOTCA.key -CAcreateserial -out manager.crt -days 730 -sha256
+    cat manager.crt
     ```
 
-    Back in the GUI, **Install Certificate** (top right of the Certificates page) and paste the `.crt`. Repeat for
-    `manager.csr` and `controller.csr`. Once a device has its certificate, its **control connections** come up: the
-    Controller and the Manager build permanent DTLS sessions to the Validator and to each other.
+    Do the same for `validator.csr` and `controller.csr`. Sign the CSR as it is: the subject fields the Manager put
+    in it (organization unit = your organization name) must not change.
+
+    **Install** each certificate with **Install Certificate** (top right of the same Certificates page, with no
+    row selected): paste the `.crt` and click **Install**. Once a device has its certificate, its **control
+    connections** come up. The Controller and the Manager keep permanent DTLS sessions to the Validator and to each
+    other.
 
     Troubleshooting with `show control connections-history` (local and remote error codes): *CRTVERFL* means the
     certificate could not be verified (wrong root, or the root is not installed). *CTORGNMMIS* means the organization
-    names differ. *SERNTPRES* means the serial number is not in the allowed list.
+    names differ. `show certificate root-ca-cert` shows whether the root reached a device.
   verify:
+  - device: Validator
+    command: show certificate root-ca-cert
+    expect: The lab root (CN=CML-SDWAN-LAB-ROOT), installed by the Manager when you added the Validator.
   - device: Validator
     command: show orchestrator connections
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1, both `up`.'
@@ -546,6 +531,20 @@ steps:
     command: show control connections
     expect: '`vsmart` 10.255.0.3 (and `vbond`), `up`.'
   checks:
+  - id: validator-root
+    description: The Manager installed the lab root CA on the Validator
+    device: Validator
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: Import the root in Administration > Settings first, then add the Validator in Configuration > Devices.
+  - id: controller-root
+    description: The Manager installed the lab root CA on the Controller
+    device: Controller
+    command: show certificate root-ca-cert
+    match:
+    - CN ?= ?CML-SDWAN-LAB-ROOT
+    hint: Add the Controller in Configuration > Devices after importing the root; the Manager pushes it over NETCONF.
   - id: validator-orchestrates
     description: Validator sees the Controller and the Manager (DTLS up)
     device: Validator
@@ -648,6 +647,10 @@ steps:
     request platform software sdwan vedge_cloud activate chassis-number C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA token <token>
     ```
 
+    If the `copy` fails (no SCP access to the Manager), write the file by hand instead: run `cat ROOTCA.pem` in the
+    Manager's vshell, then on the edge `tclsh`, `puts [open "bootflash:ROOTCA.pem" w+] {`, paste the certificate,
+    type `}`, and `tclquit`. `show sdwan certificate root-ca-cert` shows the installed root.
+
     The edge contacts the Validator, proves its identity with the token, gets a certificate signed by the Manager
     (Automated), and builds DTLS sessions to the Controller and the Manager. The Validator connection is then torn
     down: edges only use it to find the others. The token is one-time: after activation the row in the WAN Edge
@@ -678,7 +681,8 @@ steps:
   verify:
   - device: Edge1
     command: show sdwan control local-properties
-    expect: organization-name cml-sdwan-lab-tool, certificate-status Installed, chassis-num the C8K-E5FA... number.
+    expect: system-ip 10.255.0.11, site-id 10, organization-name cml-sdwan-lab-tool, root-ca-chain-status Installed,
+      certificate-status Installed, chassis-num/unique-id C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA.
   - device: Edge1
     command: show sdwan control connections
     expect: '`vsmart` 10.255.0.3 and `vmanage` 10.255.0.1 up over color biz-internet.'
@@ -686,12 +690,11 @@ steps:
   - id: edge1-system
     description: Edge1 has its system identity
     device: Edge1
-    command: show sdwan running-config system
+    command: show sdwan control local-properties
     match:
-    - system-ip\s+10\.255\.0\.11\b
-    - site-id\s+10\b
-    - organization-name\s+"?cml-sdwan-lab-tool"?
-    - vbond\s+172\.16\.0\.2\b
+    - ^\s*system-ip\s+10\.255\.0\.11\s*$
+    - ^\s*site-id\s+10\s*$
+    - ^\s*organization-name\s+"?cml-sdwan-lab-tool"?\s*$
     hint: config-transaction / system / system-ip 10.255.0.11 / site-id 10 / organization-name cml-sdwan-lab-tool / vbond 172.16.0.2 / commit
   - id: edge1-control
     description: Edge1 has control connections to the Controller and the Manager
@@ -746,10 +749,10 @@ steps:
   - id: edge2-system
     description: Edge2 has its system identity
     device: Edge2
-    command: show sdwan running-config system
+    command: show sdwan control local-properties
     match:
-    - system-ip\s+10\.255\.0\.12\b
-    - site-id\s+20\b
+    - ^\s*system-ip\s+10\.255\.0\.12\s*$
+    - ^\s*site-id\s+20\s*$
     hint: system-ip 10.255.0.12, site-id 20, organization-name cml-sdwan-lab-tool, vbond 172.16.0.2
   - id: edge2-control
     description: Edge2 has control connections to the Controller and the Manager
@@ -792,7 +795,7 @@ steps:
     command: show sdwan omp peers
     match:
     - ^\s*10\.255\.0\.3\s+vsmart\s+\d+\s+\d+\s+100\s+up\b
-    hint: OMP needs the control connection to the Controller (step 7).
+    hint: OMP needs the control connection to the Controller (step 6).
   - id: edge1-bfd-edge2
     description: Edge1 has a BFD session (IPsec tunnel) to Edge2
     device: Edge1
@@ -876,11 +879,12 @@ solution_summary: |
   **What you built**
 
   - **Control components on the CLI:** system-ip, site-id 100, organization-name `cml-sdwan-lab-tool` and vbond
-    172.16.0.2 on all three (the Validator with `local vbond-only`); VPN 0 transport with a tunnel interface and a
+    172.16.0.2 on all three (the Validator with `local`); VPN 0 transport with a tunnel interface and a
     default route to INET; the Manager's VPN 512 (eth0) by DHCP for the GUI.
-  - **PKI:** an enterprise root CA made with openssl in the Manager's vshell, the root certificate installed on all
-    three, Controller Certificate Authorization = Enterprise Root, and the CSRs of the Manager, Validator and
-    Controller signed by that CA. WAN edges: Automated (Manager-signed).
+  - **PKI:** an enterprise root CA made with openssl in the Manager's vshell; Controller Certificate Authorization =
+    Enterprise Root Certificate with that root imported (the Manager then installed it on the Validator and the
+    Controller itself); the CSRs of the Manager, Validator and Controller generated in the GUI and signed by your CA.
+    WAN edges: Automated (Manager-signed).
   - **Authorized WAN edge list:** Cisco's lab `serialFile.viptela` (org `cml-sdwan-lab-tool`), sent to the
     controllers.
   - **Edges:** C8000v in controller mode with system identity, Gi1 as TLOC (Tunnel1, color biz-internet, IPsec), the

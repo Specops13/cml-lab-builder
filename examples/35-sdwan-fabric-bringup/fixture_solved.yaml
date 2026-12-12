@@ -44,7 +44,7 @@ Validator:
      no vrrp-advt-with-phymac
      sp-organization-name    cml-sdwan-lab-tool
      organization-name       cml-sdwan-lab-tool
-     vbond 172.16.0.2 local vbond-only
+     vbond 172.16.0.2 local
      aaa
       auth-order local
       usergroup basic
@@ -115,24 +115,38 @@ Controller:
   show control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvbond   dtls 0.0.0.0         0          0      172.16.0.2                              12346 172.16.0.2                              12346 cml-sdwan-lab-tool\
     \      default         No    up     0:00:12:44  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      default         No    up     0:00:12:41  \n"
 Edge1:
-  show sdwan running-config system: |
-    system
-     system-ip             10.255.0.11
-     overlay-id            1
-     site-id               10
-     port-offset           0
-     control-session-pps   300
-     admin-tech-on-failure
-     sp-organization-name  cml-sdwan-lab-tool
-     organization-name     cml-sdwan-lab-tool
-     port-hop
-     track-transport
-     track-default-gateway
-     console-baud-rate     9600
-     no on-demand enable
-     on-demand idle-timeout 10
-     vbond 172.16.0.2 port 12346
-    !
+  show sdwan control local-properties: |
+    personality                       vedge
+    sp-organization-name              cml-sdwan-lab-tool
+    organization-name                 cml-sdwan-lab-tool
+    root-ca-chain-status              Installed
+    root-ca-crl-status                Not-Installed
+
+    certificate-status                Installed
+    certificate-validity              Valid
+    certificate-not-valid-before      Dec 12 16:20:11 2026 GMT
+    certificate-not-valid-after       Dec 09 16:20:11 2036 GMT
+
+    dns-name                          172.16.0.2
+    site-id                           10
+    domain-id                         1
+    protocol                          dtls
+    tls-port                          0
+    system-ip                         10.255.0.11
+    chassis-num/unique-id             C8K-E5FA8EFC-7B65-C148-2D23-2C72D2745EFA
+    serial-num                        012D7C5A
+    subject-serial-num                N/A
+    enterprise-serial-num             No certificate installed
+    token                             -NA-
+    keygen-interval                   1:00:00:00
+    retry-interval                    0:00:00:18
+    no-activity-exp-interval          0:00:00:20
+    dns-cache-ttl                     0:00:02:00
+    port-hopped                       FALSE
+    time-since-last-port-hop          0:00:00:00
+    embargo-check                     success
+    number-vbond-peers                0
+    number-active-wan-interfaces      1
   show sdwan control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3                              12346\
     \ cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:11  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:10  \n"
   show sdwan omp peers: "R -> routes received\nI -> routes installed\nS -> routes sent\n\n                         DOMAIN    OVERLAY   SITE                                \nPEER             TYPE    ID        ID        ID        STATE    UPTIME           R/I/S      \n-------------------------------------------------------------------------------------------\n10.255.0.3       vsmart  1         1         100       up       0:00:07:58       2/1/1      \n"
@@ -141,23 +155,37 @@ Edge1:
     \     ipsec  -           \n10     10.20.1.1/32        10.255.0.3       1      1003     C,I,R     installed  10.255.0.12      biz-internet     ipsec  -           \n"
   ping vrf 10 10.20.1.1 source Loopback10: "Type escape sequence to abort.\nSending 5, 100-byte ICMP Echos to 10.20.1.1, timeout is 2 seconds:\nPacket sent with a source address of 10.10.1.1 \n!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/2/3 ms\n"
 Edge2:
-  show sdwan running-config system: |
-    system
-     system-ip             10.255.0.12
-     overlay-id            1
-     site-id               20
-     port-offset           0
-     control-session-pps   300
-     admin-tech-on-failure
-     sp-organization-name  cml-sdwan-lab-tool
-     organization-name     cml-sdwan-lab-tool
-     port-hop
-     track-transport
-     track-default-gateway
-     console-baud-rate     9600
-     no on-demand enable
-     on-demand idle-timeout 10
-     vbond 172.16.0.2 port 12346
-    !
+  show sdwan control local-properties: |
+    personality                       vedge
+    sp-organization-name              cml-sdwan-lab-tool
+    organization-name                 cml-sdwan-lab-tool
+    root-ca-chain-status              Installed
+    root-ca-crl-status                Not-Installed
+
+    certificate-status                Installed
+    certificate-validity              Valid
+    certificate-not-valid-before      Dec 12 16:20:11 2026 GMT
+    certificate-not-valid-after       Dec 09 16:20:11 2036 GMT
+
+    dns-name                          172.16.0.2
+    site-id                           20
+    domain-id                         1
+    protocol                          dtls
+    tls-port                          0
+    system-ip                         10.255.0.12
+    chassis-num/unique-id             C8K-C8F8EBD6-6D13-00B0-9656-7CC05D16556F
+    serial-num                        012D7C5A
+    subject-serial-num                N/A
+    enterprise-serial-num             No certificate installed
+    token                             -NA-
+    keygen-interval                   1:00:00:00
+    retry-interval                    0:00:00:18
+    no-activity-exp-interval          0:00:00:20
+    dns-cache-ttl                     0:00:02:00
+    port-hopped                       FALSE
+    time-since-last-port-hop          0:00:00:00
+    embargo-check                     success
+    number-vbond-peers                0
+    number-active-wan-interfaces      1
   show sdwan control connections: "                                                                                       PEER                                          PEER                                                                    \nPEER    PEER PEER            SITE       DOMAIN PEER                                    PRIV  PEER                                    PUB                                                                     \nTYPE    PROT SYSTEM IP       ID         ID     PRIVATE IP                              PORT  PUBLIC IP                               PORT  ORGANIZATION            LOCAL COLOR     PROXY STATE UPTIME      \n---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nvsmart  dtls 10.255.0.3      100        1      172.16.0.3                              12346 172.16.0.3                              12346\
     \ cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:11  \nvmanage dtls 10.255.0.1      100        0      172.16.0.1                              12346 172.16.0.1                              12346 cml-sdwan-lab-tool      biz-internet    No    up     0:00:08:10  \n"

@@ -10,6 +10,16 @@ All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). V
   - *values are not unique: eth0*: the Manager's factory config has eth0 in VPN 0, so moving it to VPN 512 needs
     `no interface eth0` under `vpn 0` in the same commit. Added to the step and explained.
   Update the lab from the library (*Update available*).
+- **`35-sdwan-fabric-bringup` (pack version 3): controller certificates no longer need a Smart Account**
+  (GitHub issue #2). The step order now follows Cisco's Enterprise Root CA procedure: create the root CA in the
+  Manager's vshell, set *Controller Certificate Authorization* to **Enterprise Root Certificate** and *Import &
+  Save* the root **before** generating any CSR (left on the default Cisco PKI, *Generate CSR* needs a Smart
+  Account), then add the Validator and Controller, generate the three CSRs on *Configuration > Certificates*,
+  sign them in vshell and install them. The root is no longer installed by hand on the Validator and Controller:
+  the Manager distributes it (checked on both). Steps 3-5 became steps 3-4 (9 steps now).
+- Same lab: the Validator uses `vbond 172.16.0.2 local` (as Cisco's own CML lab tool configures it, without
+  `vbond-only`); the edges' system checks use `show sdwan control local-properties`; step 6 adds a tclsh fallback
+  for putting `ROOTCA.pem` on an edge when the SCP copy from the Manager fails.
 
 ## [3.4.0] - 2026-12-11
 ### Added

@@ -91,23 +91,7 @@ Controller:
                     Public-Key: (2048 bit)
   show control connections: ''
 Edge1:
-  show sdwan running-config system: |
-    system
-     overlay-id            1
-     site-id               0
-     port-offset           0
-     control-session-pps   300
-     admin-tech-on-failure
-     sp-organization-name  ""
-     organization-name     ""
-     port-hop
-     track-transport
-     track-default-gateway
-     console-baud-rate     9600
-     no on-demand enable
-     on-demand idle-timeout 10
-     vbond ztp.cisco.com port 12346
-    !
+  show sdwan control local-properties: "personality                       vedge\nsp-organization-name              \norganization-name                 \nroot-ca-chain-status              Not-Installed\nroot-ca-crl-status                Not-Installed\n\ncertificate-status                Not-Installed\nchassis-num/unique-id             CSR-5D0F7BA7-0B7B-4E2C-9E55-0C6C4C9F6A11\nserial-num                        No certificate installed\n\nsystem-ip                         0.0.0.0\nsite-id                           0\ndomain-id                         1\nprotocol                          dtls\ntls-port                          0\nnumber-vbond-peers                0\nnumber-active-wan-interfaces      0\n"
   show sdwan control connections: ''
   show sdwan omp peers: "R -> routes received\nI -> routes installed\nS -> routes sent\n\n                         DOMAIN    OVERLAY   SITE                                \nPEER             TYPE    ID        ID        ID        STATE    UPTIME           R/I/S      \n-------------------------------------------------------------------------------------------\n"
   show sdwan bfd sessions: "                                      SOURCE TLOC      REMOTE TLOC                                        DST PUBLIC                      DST PUBLIC         DETECT      TX                              \nSYSTEM IP        SITE ID  STATE       COLOR            COLOR            SOURCE IP                       IP                              PORT        ENCAP  MULTIPLIER  INTERVAL(msec)  UPTIME         TRANSITIONS  \n-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n"
@@ -116,21 +100,5 @@ Edge1:
   ping vrf 10 10.20.1.1 source Loopback10: |
     % VRF 10 does not have a usable source address
 Edge2:
-  show sdwan running-config system: |
-    system
-     overlay-id            1
-     site-id               0
-     port-offset           0
-     control-session-pps   300
-     admin-tech-on-failure
-     sp-organization-name  ""
-     organization-name     ""
-     port-hop
-     track-transport
-     track-default-gateway
-     console-baud-rate     9600
-     no on-demand enable
-     on-demand idle-timeout 10
-     vbond ztp.cisco.com port 12346
-    !
+  show sdwan control local-properties: "personality                       vedge\nsp-organization-name              \norganization-name                 \nroot-ca-chain-status              Not-Installed\nroot-ca-crl-status                Not-Installed\n\ncertificate-status                Not-Installed\nchassis-num/unique-id             CSR-5D0F7BA7-0B7B-4E2C-9E55-0C6C4C9F6A11\nserial-num                        No certificate installed\n\nsystem-ip                         0.0.0.0\nsite-id                           0\ndomain-id                         1\nprotocol                          dtls\ntls-port                          0\nnumber-vbond-peers                0\nnumber-active-wan-interfaces      0\n"
   show sdwan control connections: ''
