@@ -268,7 +268,8 @@ def lint(pack: Pack, node_limit: int = 20, strict: bool = False, builtin_ids: se
     from .sim import SimRunner
     warnings = list(pack.warnings)
     try:
-        lab = pack_lab(pack)
+        from . import inputs
+        lab = inputs.apply(pack_lab(pack), {})   # lab inputs (3.5.0): validated with their example defaults
     except LabError as e:
         return Report(False, None, None, e.errors, warnings, [])
     errors: list[str] = []

@@ -1,0 +1,352 @@
+id: 39-ise-tacacs-device-admin
+type: walkthrough
+title: 'Walkthrough: ISE 4 - TACACS+ device administration (SSH logins, shell profiles, command sets)'
+track: ENCOR
+blueprint:
+- 5.1.b
+domain: 5.0 Security
+difficulty: 3
+platforms:
+- iosv
+summary: Part 4 of the ISE series. Turn on ISE 3.4 Device Administration, give SW1 a TACACS+ secret, build shell
+  profiles and command sets, and point SW1's VTY logins, exec and command authorization and command accounting at ISE
+  with a local fallback. Then log in over SSH as a full admin and as a show-only helpdesk user.
+author: CML Lab Builder
+version: '1'
+inputs:
+- name: ISE_IP
+  label: ISE IP address
+  default: 192.168.1.50
+  pattern: '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'
+  help: The IP address of your ISE VM, on the LAN that CML's System Bridge is on (the same value in all four ISE labs).
+nodes:
+- name: SW1
+  kind: switch
+  x: 0
+  y: 0
+  config: |
+    ! IOSv-L2 switch with lab 36's management VLAN: SW1 gets a DHCP address on your LAN. No AAA yet.
+    vlan 99
+     name MGMT
+    interface %if0%
+     description LAN (CML System Bridge) - management uplink
+     switchport mode access
+     switchport access vlan 99
+     spanning-tree portfast
+     spanning-tree bpdufilter enable
+     no shutdown
+    interface %if1%
+     description unused
+     shutdown
+    interface %if2%
+     description unused
+     shutdown
+    interface %if3%
+     description unused
+     shutdown
+    interface Vlan99
+     description management - DHCP from the LAN
+     ip address dhcp
+     no shutdown
+- name: LAN
+  kind: router
+  definition: external_connector
+  x: -250
+  y: 0
+  config: System Bridge
+links:
+- a:
+    node: LAN
+    port: 0
+  b:
+    node: SW1
+    port: 0
+task: |
+  **ISE series, part 4 of 4.** Labs 36-38 used RADIUS for **network access** (who may plug in). Logging in to the
+  network devices themselves is **device administration**, and the usual protocol for it is **TACACS+**:
+
+  | | RADIUS | TACACS+ |
+  |---|---|---|
+  | Transport | UDP 1812/1813 | TCP 49 |
+  | Encryption | only the password attribute | the whole payload |
+  | AAA | authentication and authorization in one reply | separate authentication, authorization, accounting |
+  | Per-command authorization | no | yes - every command can be checked and logged |
+
+  You build: SSH to SW1 with a local admin, ISE Device Admin (TACACS+) for SW1, two admin roles, and SW1's VTY lines
+  authenticating, authorizing every command and accounting through ISE, with the local admin as fallback.
+
+  ### Before you start
+  - Lab 36 done in ISE: network device `SW1` (your LAN subnet, device type `ACCESS-SWITCH`). This lab adds a TACACS+
+    secret to it.
+  - **Lab settings:** your ISE IP saved on this page before Build.
+  - An SSH client on a PC on your LAN (you log in to SW1's Vlan99 address from it).
+
+  ### Values
+  | Item | Value |
+  |---|---|
+  | TACACS+ shared secret | `C1sco-TACACS-Lab1` |
+  | Local fallback admin on SW1 | `admin` / `Lab-Passw0rd1`, privilege 15 |
+  | ISE users (password `Lab-Passw0rd1`) | `netadmin` in group `NET-ADMINS`, `helpdesk` in group `HELPDESK` |
+
+  **The console stays open:** this lab applies AAA to the VTY lines only and sets the console's login list to
+  `none`, so the app (and you) keep console access whatever happens to ISE.
+steps:
+- id: ssh-local
+  title: SSH to SW1 with a local admin
+  explain: |
+    Start without ISE: SSH needs a domain name and an RSA key pair, and the VTY lines need a login method.
+    - `crypto key generate rsa modulus 2048` creates the host key (a few seconds on IOSv-L2). The key is not shown
+      in the running config; `show crypto key mypubkey rsa` lists it.
+    - `ip ssh version 2` refuses the old SSHv1.
+    - `transport input ssh` disables telnet on the VTYs.
+    - `username admin privilege 15 secret ...` is the local account. It stays as the **fallback** when ISE is down.
+
+    Find SW1's address with `show ip interface brief | include Vlan99` and log in from your PC:
+    `ssh admin@<SW1 Vlan99 address>`.
+  config:
+    SW1: |
+      ip domain name lab.local
+      crypto key generate rsa modulus 2048
+      ip ssh version 2
+      username admin privilege 15 secret Lab-Passw0rd1
+      line vty 0 4
+       login local
+       transport input ssh
+  verify:
+  - device: SW1
+    command: show ip ssh
+    expect: '`SSH Enabled - version 2.0`.'
+  - device: SW1
+    command: show users
+    expect: While you are logged in over SSH, a `vty 0` line with user `admin` and your PC's address.
+  checks:
+  - id: sw1-ssh-enabled
+    description: SSH version 2 is enabled on SW1
+    device: SW1
+    command: show ip ssh
+    match:
+    - 'SSH Enabled - version 2\.0'
+    hint: 'SSH needs `ip domain name` and an RSA key (`crypto key generate rsa modulus 2048`).'
+  - id: sw1-cfg-vty-ssh
+    mode: config
+    description: Local admin and SSH-only VTY lines
+    device: SW1
+    match:
+    - '^username admin privilege 15 secret '
+    - '^line vty 0 4\s*\n(?:[ \t].*\n)*?[ \t]+transport input ssh'
+- id: ise-device-admin
+  title: 'ISE: Device Admin service, TACACS+ for SW1, users, shell profiles and command sets'
+  explain: |
+    All of this is ISE GUI. Device administration lives under **Work Centers > Device Administration**.
+
+    ### A. Turn on the TACACS+ service
+    1. **☰ > Administration > System > Deployment**, click your ISE node's name.
+    2. On **General Settings** tick **Enable Device Admin Service**. **Save** (the TACACS+ service starts on
+       TCP 49 after a minute; the evaluation license covers it).
+
+    ### B. TACACS+ on the network device
+    1. **Administration > Network Resources > Network Devices > SW1** (from lab 36).
+    2. Tick **TACACS+ Authentication Settings**, Shared Secret `C1sco-TACACS-Lab1`. Leave *Enable Single Connect
+       Mode* off. **Save**.
+
+    ### C. Identity groups and users
+    1. **Administration > Identity Management > Groups > User Identity Groups**: add `NET-ADMINS` and `HELPDESK`.
+    2. **Identities > Users**: `netadmin` (group NET-ADMINS) and `helpdesk` (group HELPDESK), password
+       `Lab-Passw0rd1`.
+
+    ### D. TACACS profile (what the login gets)
+    **☰ > Work Centers > Device Administration > Policy Elements > Results > TACACS Profiles > + Add**:
+    Name `IOS-PRIV15`, Common Task Type `Shell`, **Default Privilege** `15`, **Maximum Privilege** `15`. Submit.
+    This is returned in the **exec authorization** reply: the user lands directly at `#`.
+
+    ### E. TACACS command sets (what the login may type)
+    **Policy Elements > Results > TACACS Command Sets > + Add**:
+    - `PERMIT-ALL`: tick **Permit any command that is not listed below**, no rows. Submit.
+    - `HELPDESK-SHOW`: leave *Permit any command* **unticked**, add rows (Grant / Command / Arguments):
+      `PERMIT` `show` (arguments empty = any), `PERMIT` `ping`, `PERMIT` `traceroute`, `PERMIT` `exit`. Submit.
+      Anything not listed - `configure`, `reload`, `copy`, `clear` ... - is denied.
+
+    ### F. Device admin policy set
+    1. **☰ > Work Centers > Device Administration > Device Admin Policy Sets**, **+** to add a row above Default.
+    2. Name `LAB-SWITCHES`, condition **DEVICE · Device Type** *Equals* `All Device Types#ACCESS-SWITCH`, Allowed
+       Protocols `Default Device Admin`. **Save**, then open it with **>**.
+    3. **Authentication Policy**: Default -> `Internal Users`.
+    4. **Authorization Policy** (rules above Default):
+       - `NetAdmins`: **IdentityGroup · Name** *Equals* `User Identity Groups:NET-ADMINS`; Command Sets
+         `PERMIT-ALL`; Shell Profiles `IOS-PRIV15`.
+       - `Helpdesk`: `User Identity Groups:HELPDESK`; Command Sets `HELPDESK-SHOW`; Shell Profiles `IOS-PRIV15`.
+       - Default: `DenyAllCommands` and `Deny All Shell Profile`.
+    5. **Save**.
+
+    The helpdesk also gets privilege 15, but the command set lets only read-only commands through: privilege
+    levels are coarse, per-command authorization is the precise tool.
+  verify:
+  - device: SW1
+    command: ping {{ISE_IP}}
+    expect: '`!!!!!` - SW1 still reaches ISE. Nothing changes on SW1 in this step.'
+- id: switch-tacacs
+  title: Point SW1's VTY logins, authorization and accounting at ISE (TACACS+)
+  explain: |
+    **Console first.** `aaa new-model` puts every line under AAA method lists. Before anything else, give the
+    console its own list with `none`, so a mistake (or ISE down) never locks you out of the console:
+    `aaa authentication login CONSOLE none` + `line con 0` / `login authentication CONSOLE`.
+
+    Then the VTY lists, all named `VTY` and attached to `line vty 0 4`:
+    | Command | What it does |
+    |---|---|
+    | `aaa authentication login VTY group ISE-TACACS local` | password check by ISE; the local user only if ISE does **not answer** (a reject from ISE is final) |
+    | `aaa authorization exec VTY group ISE-TACACS local if-authenticated` | ISE's shell profile sets the privilege level at login |
+    | `aaa authorization commands 1 / 15 VTY ...` | every command at level 1 and 15 is sent to ISE and checked against the command set |
+    | `aaa accounting exec / commands 15 VTY start-stop ...` | login/logout and every level-15 command are logged in ISE |
+
+    `if-authenticated` at the end of the authorization lists keeps the local fallback usable: when ISE is down,
+    the locally authenticated admin is still authorized.
+
+    `tacacs server ISE` holds the address and key; `aaa group server tacacs+ ISE-TACACS` groups it and pins the
+    source interface to Vlan99 (inside the subnet of the ISE network device).
+  config:
+    SW1: |
+      aaa new-model
+      aaa authentication login CONSOLE none
+      line con 0
+       login authentication CONSOLE
+      tacacs server ISE
+       address ipv4 {{ISE_IP}}
+       key C1sco-TACACS-Lab1
+       timeout 5
+      aaa group server tacacs+ ISE-TACACS
+       server name ISE
+       ip tacacs source-interface Vlan99
+      aaa authentication login VTY group ISE-TACACS local
+      aaa authorization exec VTY group ISE-TACACS local if-authenticated
+      aaa authorization commands 1 VTY group ISE-TACACS local if-authenticated
+      aaa authorization commands 15 VTY group ISE-TACACS local if-authenticated
+      aaa accounting exec VTY start-stop group ISE-TACACS
+      aaa accounting commands 15 VTY start-stop group ISE-TACACS
+      line vty 0 4
+       login authentication VTY
+       authorization exec VTY
+       authorization commands 1 VTY
+       authorization commands 15 VTY
+       accounting exec VTY
+       accounting commands 15 VTY
+  verify:
+  - device: SW1
+    command: show tacacs
+    expect: '`Server name: ISE`, `Server address: {{ISE_IP}}`, `Server port: 49`. The counters rise after the next
+      step''s logins.'
+  - device: SW1
+    command: show running-config | section aaa
+    expect: The CONSOLE and VTY method lists.
+  checks:
+  - id: sw1-tacacs-server
+    description: SW1 has ISE as its TACACS+ server on port 49
+    device: SW1
+    command: show tacacs
+    match:
+    - 'Server address:\s+{{ISE_IP}}'
+    - 'Server port:\s+49'
+    hint: Check `tacacs server ISE` / `address ipv4 <ISE IP>` and the group `ISE-TACACS`.
+  - id: sw1-cfg-console-safe
+    mode: config
+    description: The console has its own login list (none)
+    device: SW1
+    match:
+    - '^aaa authentication login CONSOLE none'
+    - '^line con 0\s*\n(?:[ \t].*\n)*?[ \t]+login authentication CONSOLE'
+  - id: sw1-cfg-vty-aaa
+    mode: config
+    description: VTY login, exec and command authorization and accounting go to ISE-TACACS
+    device: SW1
+    match:
+    - '^aaa authentication login VTY group ISE-TACACS local'
+    - '^aaa authorization exec VTY group ISE-TACACS local if-authenticated'
+    - '^aaa authorization commands 15 VTY group ISE-TACACS local if-authenticated'
+    - '^aaa accounting commands 15 VTY start-stop group ISE-TACACS'
+    - '^line vty 0 4\s*\n(?:[ \t].*\n)*?[ \t]+login authentication VTY'
+    - '^line vty 0 4\s*\n(?:[ \t].*\n)*?[ \t]+authorization commands 15 VTY'
+  - id: sw1-cfg-tacacs-group
+    mode: config
+    description: TACACS+ group ISE-TACACS sources from Vlan99
+    device: SW1
+    match:
+    - '^aaa group server tacacs\+ ISE-TACACS\s*\n(?:[ \t].*\n)*?[ \t]+server name ISE'
+    - '^aaa group server tacacs\+ ISE-TACACS\s*\n(?:[ \t].*\n)*?[ \t]+ip tacacs source-interface Vlan99'
+- id: admin-logins
+  title: Log in as netadmin and helpdesk, read the TACACS+ Live Logs
+  explain: |
+    From your PC, SSH to SW1's Vlan99 address.
+
+    **1. netadmin** (`ssh netadmin@<SW1>`, password `Lab-Passw0rd1`): lands at `SW1#` (privilege 15 from the
+    shell profile). `show running-config`, `configure terminal`, `interface Vlan99` / `description test` all work.
+
+    **2. helpdesk**: also lands at `SW1#`. `show ip interface brief` works; `configure terminal` returns
+    `Command authorization failed.` - the HELPDESK-SHOW command set has no `configure`.
+
+    **3. A wrong password** for helpdesk: `% Authentication failed` - ISE answered *fail*, so SW1 does **not** try
+    the local user (fallback happens only when ISE does not answer).
+
+    **4. In ISE: ☰ > Operations > TACACS > Live Logs.** Every exchange is a row of type **Authentication**,
+    **Authorization** (one per command - you can read the exact commands each admin typed, and *Passed* or
+    *Failed* with the matching command set) or **Accounting**. Open the details of the failed `configure terminal`:
+    *Authorization Policy* `LAB-SWITCHES >> Helpdesk`, *Command Set* `HELPDESK-SHOW`, result *Deny*.
+    **☰ > Operations > Reports > Device Administration > TACACS Accounting** keeps the command history.
+
+    **5. Fallback (optional):** shut the ISE VM down and SSH as `admin` (the local user). SW1 waits for the TACACS+
+    timeout (5 s), marks the server dead and uses `local`. Commands are authorized locally thanks to
+    `if-authenticated`. Start ISE again afterwards.
+
+    You can also test from SW1's console: `test aaa group ISE-TACACS netadmin Lab-Passw0rd1 legacy`.
+  verify:
+  - device: SW1
+    command: show tacacs
+    expect: '`Socket opens` and `Total Packets Sent` / `Recv` rising with every login and command; `Failed Connect
+      Attempts: 0` while ISE is up.'
+  - device: SW1
+    command: show users
+    expect: Your SSH session on `vty 0` with user `netadmin` or `helpdesk`.
+  checks:
+  - id: sw1-tacacs-traffic
+    description: SW1 has exchanged TACACS+ packets with ISE (logins done)
+    device: SW1
+    command: show tacacs
+    match:
+    - 'Total Packets Recv:\s+([4-9]|\d{2,})'
+    hint: 'Log in over SSH as netadmin and helpdesk. `Failed Connect Attempts` rising: ISE is not listening on TCP 49
+      (Device Admin Service off) or does not know SW1 (TACACS+ not ticked on the network device).'
+solution_summary: |
+  **What you built:** ISE Device Admin (TACACS+) for SW1 with two roles - `NET-ADMINS` (privilege 15, every command)
+  and `HELPDESK` (privilege 15, show/ping/traceroute only) - and SW1's VTY lines authenticating, authorizing each
+  command and accounting through ISE, with the local `admin` as fallback and the console kept out of AAA.
+
+  **SW1**
+  ```
+  aaa new-model
+  aaa authentication login CONSOLE none
+  line con 0
+   login authentication CONSOLE
+  tacacs server ISE
+   address ipv4 <ISE IP>
+   key C1sco-TACACS-Lab1
+  aaa group server tacacs+ ISE-TACACS
+   server name ISE
+   ip tacacs source-interface Vlan99
+  aaa authentication login VTY group ISE-TACACS local
+  aaa authorization exec VTY group ISE-TACACS local if-authenticated
+  aaa authorization commands 15 VTY group ISE-TACACS local if-authenticated
+  aaa accounting commands 15 VTY start-stop group ISE-TACACS
+  line vty 0 4
+   login authentication VTY
+   authorization exec VTY
+   authorization commands 15 VTY
+   accounting commands 15 VTY
+  ```
+
+  **Why it works:** TACACS+ separates the three A's, so ISE can authenticate the admin, hand out the privilege level
+  in the shell profile, and then check and log each command against a command set. The local user covers only an
+  unreachable ISE, never a rejected password.
+hints:
+- Two halves - ISE needs the Device Admin service, a TACACS+ secret on the network device and a device admin policy set;
+  SW1 needs a TACACS+ server and VTY method lists.
+- Keep the console out of it - a login list with `none` on line con 0 before you add the VTY lists.
+- Per-command control needs `aaa authorization commands 15` on the VTYs and a command set in the ISE authorization rule.

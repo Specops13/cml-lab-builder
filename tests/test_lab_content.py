@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cmllab import catalog, courses, faults, grader, objectives, packs, platforms, sim, sizing, solution, walkthrough
+from cmllab import catalog, courses, faults, grader, inputs, objectives, packs, platforms, sim, sizing, solution, walkthrough
 from cmllab.console import config_script
 from cmllab.render import to_yaml
 
@@ -109,7 +109,7 @@ def check_day0(lab, strict: bool) -> list[str]:
 @pytest.mark.parametrize("src", LAB_DIRS, ids=lambda d: d.name)
 def test_library_lab(src: Path):
     pack = packs.read_dir(src)
-    lab = packs.pack_lab(pack)
+    lab = inputs.apply(packs.pack_lab(pack), {})     # lab inputs (3.5.0): graded with their example defaults
     assert lab.id == src.name
     # --- sources: strict lint (sim grading on every platform and mode) and exam tags
     rep = packs.lint(pack, strict=True)

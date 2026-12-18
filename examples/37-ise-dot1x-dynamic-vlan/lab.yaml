@@ -1,0 +1,529 @@
+id: 37-ise-dot1x-dynamic-vlan
+type: walkthrough
+title: 'Walkthrough: ISE 2 - wired 802.1X with dynamic VLAN assignment'
+track: ENCOR
+blueprint:
+- 5.4.b
+- 5.1.b
+domain: 5.0 Security
+difficulty: 3
+platforms:
+- iosv
+summary: Part 2 of the ISE series. Build an ISE 3.4 policy set for wired 802.1X (allowed protocols, authorization
+  profiles that return a VLAN), turn on 802.1X in closed mode on two IOSv-L2 access ports, and log two IOSv supplicants
+  in as an employee and a contractor that land in different VLANs. Then add a critical VLAN for an ISE outage.
+author: CML Lab Builder
+version: '1'
+inputs:
+- name: ISE_IP
+  label: ISE IP address
+  default: 192.168.1.50
+  pattern: '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'
+  help: The IP address of your ISE VM, on the LAN that CML's System Bridge is on (the same value in all four ISE labs).
+nodes:
+- name: SW1
+  kind: switch
+  x: 0
+  y: 0
+  config: |
+    ! IOSv-L2 access switch: the result of lab 36 (management + RADIUS to ISE) plus the user VLANs and DHCP.
+    ip routing
+    vlan 10
+     name EMPLOYEE
+    vlan 20
+     name CONTRACTOR
+    vlan 99
+     name MGMT
+    vlan 999
+     name UNAUTH
+    ip dhcp excluded-address 10.10.0.1 10.10.0.9
+    ip dhcp excluded-address 10.20.0.1 10.20.0.9
+    ip dhcp pool EMPLOYEE
+     network 10.10.0.0 255.255.255.0
+     default-router 10.10.0.1
+    ip dhcp pool CONTRACTOR
+     network 10.20.0.0 255.255.255.0
+     default-router 10.20.0.1
+    interface %if0%
+     description LAN (CML System Bridge) - management uplink
+     switchport mode access
+     switchport access vlan 99
+     spanning-tree portfast
+     spanning-tree bpdufilter enable
+     no shutdown
+    interface %if1%
+     description HOST1 - employee laptop
+     switchport mode access
+     switchport access vlan 999
+     spanning-tree portfast
+     no shutdown
+    interface %if2%
+     description HOST2 - contractor laptop
+     switchport mode access
+     switchport access vlan 999
+     spanning-tree portfast
+     no shutdown
+    interface %if3%
+     description unused
+     shutdown
+    interface Vlan10
+     description EMPLOYEE gateway
+     ip address 10.10.0.1 255.255.255.0
+     no shutdown
+    interface Vlan20
+     description CONTRACTOR gateway
+     ip address 10.20.0.1 255.255.255.0
+     no shutdown
+    interface Vlan99
+     description management - DHCP from the LAN
+     ip address dhcp
+     no shutdown
+    aaa new-model
+    radius server ISE
+     address ipv4 {{ISE_IP}} auth-port 1812 acct-port 1813
+     key C1sco-ISE-Lab1
+    aaa group server radius ISE-GROUP
+     server name ISE
+     ip radius source-interface Vlan99
+    aaa authentication dot1x default group ISE-GROUP
+    aaa authorization network default group ISE-GROUP
+    aaa accounting dot1x default start-stop group ISE-GROUP
+    radius-server attribute 6 on-for-login-auth
+    radius-server attribute 8 include-in-access-req
+    radius-server dead-criteria time 5 tries 3
+    radius-server deadtime 15
+- name: HOST1
+  kind: router
+  x: -150
+  y: 180
+  config: |
+    ! IOSv router playing an employee laptop. Its 802.1X supplicant is configured in step 4.
+    interface %if0%
+     description to SW1 Gi0/1
+     ip address dhcp
+     no shutdown
+    interface %if1%
+     description unused
+     no ip address
+     shutdown
+    interface %if2%
+     description unused
+     no ip address
+     shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+- name: HOST2
+  kind: router
+  x: 150
+  y: 180
+  config: |
+    ! IOSv router playing a contractor laptop. Its 802.1X supplicant is configured in step 4.
+    interface %if0%
+     description to SW1 Gi0/2
+     ip address dhcp
+     no shutdown
+    interface %if1%
+     description unused
+     no ip address
+     shutdown
+    interface %if2%
+     description unused
+     no ip address
+     shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+- name: LAN
+  kind: router
+  definition: external_connector
+  x: -250
+  y: 0
+  config: System Bridge
+links:
+- a:
+    node: LAN
+    port: 0
+  b:
+    node: SW1
+    port: 0
+- a:
+    node: SW1
+    port: 1
+  b:
+    node: HOST1
+    port: 0
+- a:
+    node: SW1
+    port: 2
+  b:
+    node: HOST2
+    port: 0
+task: |
+  **ISE series, part 2 of 4.** Lab 36 made SW1 a RADIUS client of ISE and created `alice` (EMPLOYEES) and
+  `bob` (CONTRACTORS). Now the switch ports themselves authenticate: an endpoint gets no access until ISE says who
+  it is, and ISE decides **which VLAN** it lands in.
+
+  ### Before you start
+  - Lab 36 done in ISE: network device `SW1` (your LAN subnet, secret `C1sco-ISE-Lab1`, location `LAB`, type
+    `ACCESS-SWITCH`), groups `EMPLOYEES` / `CONTRACTORS`, users `alice` / `bob` with password `Lab-Passw0rd1`.
+  - **Lab settings:** your ISE IP saved on this page before Build. SW1 starts with lab 36's RADIUS config pointing
+    at it.
+
+  ### Topology
+  ```
+  your LAN (System Bridge) -- Gi0/0 [SW1] Gi0/1 -- Gi0/0 [HOST1]  employee   (alice -> VLAN 10)
+                                          Gi0/2 -- Gi0/0 [HOST2]  contractor (bob   -> VLAN 20)
+  ```
+  | VLAN | Name | Subnet | Gateway / DHCP |
+  |---|---|---|---|
+  | 10 | EMPLOYEE | 10.10.0.0/24 | SW1 `Vlan10` 10.10.0.1, pool EMPLOYEE |
+  | 20 | CONTRACTOR | 10.20.0.0/24 | SW1 `Vlan20` 10.20.0.1, pool CONTRACTOR |
+  | 99 | MGMT | your LAN (DHCP) | uplink to ISE |
+  | 999 | UNAUTH | none | the ports' static VLAN: going nowhere until ISE assigns one |
+
+  The hosts are **IOSv routers** acting as 802.1X supplicants. IOS's built-in supplicant speaks **EAP-MD5**
+  (username + password), which ISE supports when it is enabled in the allowed protocols - real laptops would use
+  PEAP or EAP-TLS, and the ISE side differs only in that checkbox and the identity store.
+
+  **Note:** 802.1X on CML's IOSv-L2 is less tested by Cisco than on hardware. If a step does not behave as described,
+  the *Verify* commands and ISE Live Logs show where it stops.
+steps:
+- id: baseline
+  title: Check the starting point (management, RADIUS, VLANs)
+  explain: |
+    SW1 starts where lab 36 ended, plus the user VLANs, their gateways (`ip routing`, SVIs) and DHCP pools. Both
+    access ports sit in VLAN **999**, which has no gateway: until 802.1X is on, the hosts are connected but go
+    nowhere, and they have no address yet.
+
+    Confirm the RADIUS path still works before adding 802.1X on top of it:
+    ```
+    test aaa group ISE-GROUP alice Lab-Passw0rd1 new-code
+    ```
+    must print `User successfully authenticated`. If it does not, go back to lab 36 (network device, secret, user).
+  verify:
+  - device: SW1
+    command: show ip interface brief
+    expect: '`Vlan99` with a DHCP address from your LAN, `Vlan10` 10.10.0.1 and `Vlan20` 10.20.0.1 up/up.'
+  - device: SW1
+    command: show vlan brief
+    expect: VLANs 10 EMPLOYEE, 20 CONTRACTOR, 99 MGMT and 999 UNAUTH; Gi0/1 and Gi0/2 in 999.
+  - device: SW1
+    command: show aaa servers
+    expect: '`host {{ISE_IP}}, auth-port 1812, acct-port 1813` and `State: current UP`.'
+  checks:
+  - id: base-sw1-mgmt
+    description: SW1 Vlan99 has a DHCP address and is up/up
+    device: SW1
+    command: show ip interface brief
+    match:
+    - '^Vlan99\s+\d+\.\d+\.\d+\.\d+\s+YES\s+DHCP\s+up\s+up'
+    - '^Vlan10\s+10\.10\.0\.1\s+YES\s+\S+\s+up\s+up'
+    hint: Is CML's System Bridge on your LAN with a DHCP server?
+  - id: base-sw1-radius
+    description: ISE is SW1's RADIUS server and UP
+    device: SW1
+    command: show aaa servers
+    match:
+    - 'host {{ISE_IP}}, auth-port 1812, acct-port 1813'
+    - 'State: current UP'
+  - id: base-sw1-vlans
+    description: VLANs 10, 20 and 999 exist
+    device: SW1
+    command: show vlan brief
+    match:
+    - '^10\s+EMPLOYEE\s+active'
+    - '^20\s+CONTRACTOR\s+active'
+    - '^999\s+UNAUTH\s+active'
+- id: ise-policy
+  title: 'ISE: allowed protocols, authorization profiles and a wired policy set'
+  explain: |
+    ISE evaluates every request in a **policy set** (picked by its conditions), then the set's **authentication
+    policy** (which identity store checks the credentials) and its **authorization policy** (which result to send
+    back). Results are **authorization profiles**: Access-Accept plus attributes, here the VLAN.
+
+    ### A. Allowed protocols
+    1. **☰ > Policy > Policy Elements > Results > Authentication > Allowed Protocols > + Add**.
+    2. Name `LAB-WIRED`.
+    3. Tick **Process Host Lookup** (MAB, used in lab 38), **Allow PAP/ASCII** (`test aaa`), **Allow EAP-MD5**
+       (the IOS supplicant) and **Allow PEAP** (what a real laptop would use). Untick the rest to keep it tight.
+    4. **Submit**.
+
+    ### B. Authorization profiles (the VLAN)
+    1. **☰ > Policy > Policy Elements > Results > Authorization > Authorization Profiles > + Add**.
+    2. Name `EMPLOYEE-VLAN10`, Access Type `ACCESS_ACCEPT`, Network Device Profile `Cisco`.
+    3. Under **Common Tasks** tick **VLAN**: Tag ID `1`, Edit Tag / ID/Name `10`.
+    4. Scroll to **Attributes Details**: ISE will send `Tunnel-Private-Group-ID = 1:10`, `Tunnel-Type = 1:13` (VLAN)
+       and `Tunnel-Medium-Type = 1:6` (802). These three RADIUS attributes are how any vendor's switch learns the
+       VLAN. **Submit**.
+    5. Add `CONTRACTOR-VLAN20` the same way with VLAN `20`.
+
+    ### C. The policy set
+    1. **☰ > Policy > Policy Sets**. Click the **+** at the top left of the table (above *Default*) to insert a row.
+    2. Policy Set Name `LAB-WIRED`. Click the **+** under *Conditions*: the **Conditions Studio** opens. From the
+       **Library** on the left, drag `Wired_802.1X` into the editor. Click **OR** (the AND/OR toggle) and add
+       `Wired_MAB` as the second condition. **Use**.
+       (`Wired_802.1X` = RADIUS Service-Type Framed and NAS-Port-Type Ethernet; `Wired_MAB` = Service-Type
+       Call-Check and NAS-Port-Type Ethernet. `test aaa` matches neither, so it keeps using the Default set.)
+    3. **Allowed Protocols / Server Sequence**: `LAB-WIRED`. **Save**.
+    4. Click the **>** at the end of the `LAB-WIRED` row to open it.
+    5. **Authentication Policy**: click the gear > *Insert new row above* on Default. Name `Dot1X`, condition
+       `Wired_802.1X` (library), Use `Internal Users`. Leave Default as `All_User_ID_Stores`.
+    6. **Authorization Policy**: insert two rules above Default:
+       - `Employees`: condition **IdentityGroup · Name** *Equals* `User Identity Groups:EMPLOYEES`, Profiles
+         `EMPLOYEE-VLAN10`.
+       - `Contractors`: **IdentityGroup · Name** *Equals* `User Identity Groups:CONTRACTORS`, Profiles
+         `CONTRACTOR-VLAN20`.
+       - Default: `DenyAccess` (anyone else is refused).
+    7. **Save**. Rules are evaluated top to bottom; the first match wins.
+  verify:
+  - device: SW1
+    command: show aaa servers
+    expect: 'Nothing changes on SW1 in this step - it is all ISE GUI. `test aaa group ISE-GROUP alice Lab-Passw0rd1
+      new-code` still succeeds: it is not a wired 802.1X/MAB request, so Live Logs shows it in the *Default* policy set.'
+- id: switch-ports
+  title: Turn on 802.1X on the access ports (closed mode)
+  explain: |
+    - `dot1x system-auth-control` enables 802.1X globally; nothing happens on a port until the port asks for it.
+    - `authentication port-control auto` makes the port controlled: only EAPOL passes until the session is
+      authorized. `force-authorized` (the default) means "no 802.1X".
+    - `dot1x pae authenticator` makes the switch the authenticator on this port.
+    - `authentication host-mode single-host`: one endpoint per port (`multi-auth` allows several, each
+      authenticated; `multi-domain` one data + one voice device).
+    - `dot1x timeout tx-period 10`: how often the switch sends EAP-Request/Identity to a silent client.
+    - `authentication periodic` + `authentication timer reauthenticate server`: reauthenticate at the interval ISE
+      sends (Session-Timeout), none if ISE sends none.
+
+    The static `switchport access vlan 999` stays: it is where an endpoint goes if ISE accepts it **without** a
+    VLAN. With a VLAN in the Access-Accept, the switch moves the port to that VLAN for the session.
+
+    This is **closed mode**: nothing but EAPOL until authorized. Lab 38 covers the gentler monitor and low-impact
+    modes used when rolling 802.1X out.
+  config:
+    SW1: |
+      dot1x system-auth-control
+      interface %if1%
+       authentication host-mode single-host
+       authentication port-control auto
+       authentication periodic
+       authentication timer reauthenticate server
+       dot1x pae authenticator
+       dot1x timeout tx-period 10
+      interface %if2%
+       authentication host-mode single-host
+       authentication port-control auto
+       authentication periodic
+       authentication timer reauthenticate server
+       dot1x pae authenticator
+       dot1x timeout tx-period 10
+  verify:
+  - device: SW1
+    command: show dot1x all
+    expect: '`Sysauthcontrol Enabled` and, for Gi0/1 and Gi0/2, `PAE = AUTHENTICATOR`.'
+  - device: SW1
+    command: show authentication sessions
+    expect: Gi0/1 and Gi0/2 may show `dot1x` `Unauth` / `Running` - the switch is asking, nobody answers yet.
+  checks:
+  - id: sw1-cfg-dot1x-global
+    mode: config
+    description: 802.1X is enabled globally
+    device: SW1
+    match:
+    - '^dot1x system-auth-control'
+  - id: sw1-cfg-gi1-dot1x
+    mode: config
+    description: Gi0/1 is an 802.1X authenticator port (port-control auto, single-host)
+    device: SW1
+    match:
+    - '^interface %if1%\s*\n(?:[ \t].*\n)*?[ \t]+authentication port-control auto'
+    - '^interface %if1%\s*\n(?:[ \t].*\n)*?[ \t]+dot1x pae authenticator'
+    - '^interface %if1%\s*\n(?:[ \t].*\n)*?[ \t]+authentication host-mode single-host'
+  - id: sw1-cfg-gi2-dot1x
+    mode: config
+    description: Gi0/2 is an 802.1X authenticator port (port-control auto, single-host)
+    device: SW1
+    match:
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+authentication port-control auto'
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+dot1x pae authenticator'
+- id: supplicants
+  title: Log in from the hosts and watch the VLAN change
+  explain: |
+    Each host gets an IOS **802.1X supplicant**: a credentials profile (username/password) attached to the
+    interface with `dot1x pae supplicant`. The exchange:
+    1. SW1 sends **EAP-Request/Identity** (EAPOL); the host answers with its username.
+    2. SW1 wraps the EAP in RADIUS Access-Request to ISE. ISE matches the `LAB-WIRED` set (Wired_802.1X), the
+       `Dot1X` rule (Internal Users), challenges with **EAP-MD5**, checks the answer.
+    3. ISE matches `Employees` or `Contractors` and sends **Access-Accept** with the VLAN attributes.
+    4. SW1 authorizes the port and moves it into VLAN 10 or 20. The host's DHCP client now reaches the pool on
+       SW1 and gets an address.
+
+    After applying, give it up to a minute (the DHCP client retries on its own timer). To hurry it, on the host:
+    `shutdown` / `no shutdown` on Gi0/0, which also restarts 802.1X.
+
+    ### Watch it in ISE
+    - **Operations > RADIUS > Live Logs**: one green row per login. Open the details: *Policy Set*
+      `LAB-WIRED`, *Authentication Rule* `Dot1X`, *Authorization Rule* `Employees`, *Authorization Profile*
+      `EMPLOYEE-VLAN10`, *Authentication Protocol* `EAP-MD5`, and under *Result* the `Tunnel-Private-Group-ID`.
+    - **Operations > RADIUS > Live Sessions**: one row per connected endpoint, state *Authenticated* /
+      *Started* (accounting start arrived), with the switch port and the IP once DHCP is done.
+    - **Context Visibility > Endpoints**: each host's MAC is now a known endpoint.
+  config:
+    HOST1: |
+      dot1x system-auth-control
+      dot1x credentials EMPLOYEE
+       username alice
+       password 0 Lab-Passw0rd1
+      interface %if0%
+       dot1x pae supplicant
+       dot1x credentials EMPLOYEE
+    HOST2: |
+      dot1x system-auth-control
+      dot1x credentials CONTRACTOR
+       username bob
+       password 0 Lab-Passw0rd1
+      interface %if0%
+       dot1x pae supplicant
+       dot1x credentials CONTRACTOR
+  verify:
+  - device: SW1
+    command: show authentication sessions interface %if1% details
+    expect: '`User-Name: alice`, status `Authorized` / `Authz Success`, `dot1x  Authc Success`, and the VLAN 10
+      (`Vlan Group: Vlan: 10` or `Vlan Policy: 10`).'
+  - device: SW1
+    command: show authentication sessions interface %if2% details
+    expect: '`User-Name: bob`, authorized, VLAN 20.'
+  - device: HOST1
+    command: show ip interface brief
+    expect: Gi0/0 with a 10.10.0.x address from DHCP (HOST2 gets 10.20.0.x).
+  - device: HOST1
+    command: ping 10.10.0.1
+    expect: '`!!!!!` - the employee VLAN gateway answers.'
+  checks:
+  - id: sw1-sess-alice
+    description: Gi0/1 is authorized by 802.1X as alice in VLAN 10
+    device: SW1
+    command: show authentication sessions interface %if1% details
+    match:
+    - 'User-Name:\s+alice'
+    - 'Status:\s+(Authori[sz]ed|Authz Success)'
+    - 'Vlan (Group|Policy):\s+(Vlan:\s+)?10\b'
+    - 'dot1x\s+Authc Success'
+    hint: Look at ISE Live Logs. No row at all - EAP never reached ISE (supplicant, port-control auto). A red row - the
+      reason names the problem (wrong password, protocol not allowed, DenyAccess).
+  - id: sw1-sess-bob
+    description: Gi0/2 is authorized by 802.1X as bob in VLAN 20
+    device: SW1
+    command: show authentication sessions interface %if2% details
+    match:
+    - 'User-Name:\s+bob'
+    - 'Status:\s+(Authori[sz]ed|Authz Success)'
+    - 'Vlan (Group|Policy):\s+(Vlan:\s+)?20\b'
+  - id: host1-dhcp-vlan10
+    description: HOST1 got a 10.10.0.x address
+    device: HOST1
+    command: show ip interface brief
+    match:
+    - '^%if0%\s+10\.10\.0\.\d+\s+YES\s+DHCP\s+up\s+up'
+    hint: 'Authorized but no address: wait for the DHCP retry, or `shutdown` / `no shutdown` the host''s Gi0/0.'
+  - id: host2-dhcp-vlan20
+    description: HOST2 got a 10.20.0.x address
+    device: HOST2
+    command: show ip interface brief
+    match:
+    - '^%if0%\s+10\.20\.0\.\d+\s+YES\s+DHCP\s+up\s+up'
+  - id: host1-ping-gw
+    description: HOST1 reaches its gateway 10.10.0.1
+    device: HOST1
+    command: ping 10.10.0.1 repeat 5
+    min_success: 60
+  - id: host2-ping-gw
+    description: HOST2 reaches its gateway 10.20.0.1
+    device: HOST2
+    command: ping 10.20.0.1 repeat 5
+    min_success: 60
+- id: critical-vlan
+  title: 'Optional: survive an ISE outage (critical VLAN) and read a failed login'
+  optional: true
+  explain: |
+    In closed mode, if ISE is unreachable nobody can log in. **Critical authorization** puts new sessions into a
+    VLAN when every RADIUS server is dead, and reinitializes them when ISE comes back. It relies on the dead
+    detection from lab 36 (`radius-server dead-criteria time 5 tries 3`, `deadtime 15`).
+
+    - `authentication event server dead action authorize vlan 10`: during an outage, new sessions go to VLAN 10.
+    - `authentication event server alive action reinitialize`: when ISE answers again, authenticate them properly.
+
+    ### Try a failed login first
+    On HOST2, change bob's password to a wrong one and bounce the port:
+    ```
+    configure terminal
+     dot1x credentials CONTRACTOR
+      password 0 WrongPass1
+     interface GigabitEthernet0/0
+      shutdown
+      no shutdown
+     end
+    ```
+    ISE Live Logs shows a red row, `22040 Wrong password or invalid shared secret`, and SW1's session for Gi0/2
+    shows `Authc Failed`. Put the right password back (`password 0 Lab-Passw0rd1`) and bounce again.
+
+    ### Optional outage test
+    Shut down the ISE VM (or block it), bounce HOST1's Gi0/0 and watch `show aaa servers` (State DEAD) and
+    `show authentication sessions` (the session authorized in VLAN 10 by the critical rule). Start ISE again;
+    within the deadtime SW1 tries it again and reauthenticates.
+  config:
+    SW1: |
+      interface %if1%
+       authentication event server dead action authorize vlan 10
+       authentication event server alive action reinitialize
+      interface %if2%
+       authentication event server dead action authorize vlan 10
+       authentication event server alive action reinitialize
+  verify:
+  - device: SW1
+    command: show running-config interface %if1%
+    expect: The two `authentication event server` lines under the port.
+  checks:
+  - id: sw1-cfg-critical
+    mode: config
+    description: Gi0/1 and Gi0/2 authorize VLAN 10 when ISE is dead
+    device: SW1
+    match:
+    - '^interface %if1%\s*\n(?:[ \t].*\n)*?[ \t]+authentication event server dead action authorize vlan 10'
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+authentication event server dead action authorize vlan 10'
+    - '^interface %if1%\s*\n(?:[ \t].*\n)*?[ \t]+authentication event server alive action reinitialize'
+solution_summary: |
+  **What you built:** an ISE policy set `LAB-WIRED` (Wired_802.1X or Wired_MAB, allowed protocols `LAB-WIRED`) whose
+  authorization rules send `EMPLOYEE-VLAN10` to EMPLOYEES and `CONTRACTOR-VLAN20` to CONTRACTORS, 802.1X in closed
+  mode on SW1 Gi0/1-2, and IOS supplicants on HOST1 (alice) and HOST2 (bob).
+
+  **SW1**
+  ```
+  dot1x system-auth-control
+  interface GigabitEthernet0/1
+   authentication host-mode single-host
+   authentication port-control auto
+   authentication periodic
+   authentication timer reauthenticate server
+   dot1x pae authenticator
+   dot1x timeout tx-period 10
+  ```
+  **HOST1** (HOST2 the same with bob)
+  ```
+  dot1x credentials EMPLOYEE
+   username alice
+   password 0 Lab-Passw0rd1
+  interface GigabitEthernet0/0
+   dot1x pae supplicant
+   dot1x credentials EMPLOYEE
+  ```
+
+  **Why it works:** the port passes only EAPOL until ISE accepts the user; the Access-Accept carries the
+  Tunnel-Private-Group-ID of the user's group, so the same port lands an employee in VLAN 10 and a contractor in
+  VLAN 20. Next: lab 38, MAB, a downloadable ACL and Change of Authorization.
+hints:
+- Two halves again - ISE needs a policy set that matches wired 802.1X and returns a VLAN, the switch ports need 802.1X.
+- In ISE, check the allowed protocols (EAP-MD5 for the IOS supplicant) and the authorization rules by identity group.
+- On the port - authentication port-control auto and dot1x pae authenticator; on the host - dot1x pae supplicant with a
+  credentials profile.

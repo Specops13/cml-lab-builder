@@ -377,6 +377,26 @@ A node can ask for a specific CML node definition instead of the platform's rout
 - External connectors are never configured or graded; don't reference them in steps or checks.
 - Sizing: Manager 32 GB / 10 vCPUs, Controller 4 GB / 2, Validator 2 GB / 2, edge 5 GB / 4 (CML defaults).
 
+### Lab settings: values from the student's network (`inputs`, 3.5.0)
+A lab that talks to something outside CML (an ISE VM, a syslog server on the LAN) needs its address, which only the
+student knows. Declare it under `inputs:` and write `{{NAME}}` wherever the value goes:
+```yaml
+inputs:
+- name: ISE_IP                       # upper case: letters, digits, underscores
+  label: ISE IP address              # field label under "Lab settings" on the lab page
+  default: 192.168.1.50              # example value: used offline (validate, fixtures) and until the student saves one
+  pattern: '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'   # optional: full-match regex
+  help: The IP address of your ISE VM on the LAN that CML's System Bridge is on.
+  required: true                     # default: Build is refused until the student saves a value
+```
+- `{{ISE_IP}}` is replaced in node configs, task, steps (explain, config, verify, checks), solution, solution summary
+  and hints. In check `match` / `absent` regexes the value is inserted regex-escaped, so `host {{ISE_IP}},` is safe.
+- Every `{{NAME}}` must be declared (validator error otherwise). Values are saved per lab in the data folder
+  (`lab_inputs.json`) from **Lab settings** on the lab page or `cml-lab-builder inputs <lab> NAME=value`.
+- Fixtures are recorded with the **default** value: a check command `ping {{ISE_IP}} repeat 5` is keyed
+  `ping 192.168.1.50 repeat 5` in `fixture_solved.yaml`.
+- Older apps (before 3.5.0) refuse labs with `inputs`. Examples: `examples/36-ise-radius-bringup` .. `39-...`.
+
 ## Walkthrough labs (`type: walkthrough`)
 A walkthrough is a guided build instead of a challenge: ordered steps, each with an explanation, the exact config per
 device, verification commands with what good output looks like, and checks for **Check this step**. Walkthroughs have no
@@ -923,6 +943,52 @@ hints:
    "title": "Fault",
    "type": "object"
   },
+  "Input": {
+   "additionalProperties": false,
+   "description": "A value the lab needs from the student's own network (3.5.0), e.g. the IP address of an ISE VM outside CML.\n`{{NAME}}` anywhere in the lab's text is replaced with the student's value (Lab settings on the lab page).",
+   "properties": {
+    "name": {
+     "description": "Token name, upper case: `{{NAME}}` in the lab text, e.g. ISE_IP",
+     "title": "Name",
+     "type": "string"
+    },
+    "label": {
+     "description": "Field label on the lab page, e.g. 'ISE IP address'",
+     "title": "Label",
+     "type": "string"
+    },
+    "default": {
+     "type": "string",
+     "description": "Example value: used for offline validation, and in the lab until the student saves one",
+     "title": "Default"
+    },
+    "pattern": {
+     "default": "",
+     "description": "Optional regex the whole value must match, e.g. an IPv4 address",
+     "title": "Pattern",
+     "type": "string"
+    },
+    "help": {
+     "default": "",
+     "description": "One line under the field: where the value comes from",
+     "title": "Help",
+     "type": "string"
+    },
+    "required": {
+     "default": true,
+     "description": "Building the lab is refused until the student saves a value",
+     "title": "Required",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name",
+    "label",
+    "default"
+   ],
+   "title": "Input",
+   "type": "object"
+  },
   "Link": {
    "additionalProperties": false,
    "properties": {
@@ -1270,6 +1336,15 @@ hints:
     "$ref": "#/$defs/Fault"
    },
    "title": "Faults",
+   "type": "array"
+  },
+  "inputs": {
+   "default": [],
+   "description": "Values from the student's own network (3.5.0), e.g. an ISE server IP: `{{NAME}}` in node configs, task, steps, checks and solution is replaced with the saved value (regex-escaped in match/absent)",
+   "items": {
+    "$ref": "#/$defs/Input"
+   },
+   "title": "Inputs",
    "type": "array"
   },
   "author": {

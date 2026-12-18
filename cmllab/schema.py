@@ -143,6 +143,35 @@ class Verify(_Strict):
         return self
 
 
+class Input(_Strict):
+    """A value the lab needs from the student's own network (3.5.0), e.g. the IP address of an ISE VM outside CML.
+    `{{NAME}}` anywhere in the lab's text is replaced with the student's value (Lab settings on the lab page)."""
+    name: str = Field(description="Token name, upper case: `{{NAME}}` in the lab text, e.g. ISE_IP")
+    label: str = Field(description="Field label on the lab page, e.g. 'ISE IP address'")
+    default: str = Field(description="Example value: used for offline validation, and in the lab until the student saves one")
+    pattern: str = Field(default="", description="Optional regex the whole value must match, e.g. an IPv4 address")
+    help: str = Field(default="", description="One line under the field: where the value comes from")
+    required: bool = Field(default=True, description="Building the lab is refused until the student saves a value")
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        if not re.match(r"^[A-Z][A-Z0-9_]{0,31}$", v):
+            raise ValueError("input name must be upper case letters, digits and underscores, e.g. ISE_IP")
+        return v
+
+    @model_validator(mode="after")
+    def _default_ok(self):
+        if self.pattern:
+            try:
+                ok = re.fullmatch(self.pattern, self.default)
+            except re.error as e:
+                raise ValueError(f"input {self.name}: bad pattern: {e}")
+            if not ok:
+                raise ValueError(f"input {self.name}: default {self.default!r} does not match its pattern")
+        return self
+
+
 class Step(_Strict):
     """One step of a walkthrough lab: why, the exact config per device, how to verify it, and optional checks."""
     id: str = Field(description="Short unique id, e.g. 'underlay-ospf'")
@@ -202,6 +231,9 @@ class Lab(_Strict):
         "Never paste the full answer into a hint. If empty, the per-check hints are used in check order"))
     faults: list[Fault] = Field(default=[], description=(
         "Optional predefined faults for 'Break my lab' (random troubleshooting practice on the solved lab)"))
+    inputs: list[Input] = Field(default=[], description=(
+        "Values from the student's own network (3.5.0), e.g. an ISE server IP: `{{NAME}}` in node configs, task, steps, "
+        "checks and solution is replaced with the saved value (regex-escaped in match/absent)"))
     author: str = ""
     version: str = Field(default="1", description=(
         "Content version of the lab, e.g. '1', '2' or '1.1' (default '1'). Raise it whenever you change a published "
@@ -296,6 +328,7 @@ class Lab(_Strict):
         for dev in sorted(set(graded) & linux):
             errs.append(f"{dev}: Linux hosts are not configured or graded by the app (nor are external connectors); "
                         "check and configure network devices only")
+        errs.extend(self._input_errors())
         if self.type == "walkthrough":
             errs.extend(self._walkthrough_errors(names))
         else:
@@ -308,6 +341,14 @@ class Lab(_Strict):
         if errs:
             raise ValueError("; ".join(errs))
         return self
+
+    def _input_errors(self) -> list[str]:
+        """`{{NAME}}` tokens must name a declared input, and inputs must be unique (3.5.0)."""
+        names = [i.name for i in self.inputs]
+        errs = [f"duplicate input {n}" for n in sorted({n for n in names if names.count(n) > 1})]
+        used = set(re.findall(r"\{\{([A-Za-z0-9_]+)\}\}", str(self.model_dump(exclude={"inputs"}))))
+        errs += [f"{{{{{t}}}}} is used but not declared under inputs" for t in sorted(used - set(names))]
+        return errs
 
     def _walkthrough_errors(self, names: list[str]) -> list[str]:
         errs = []

@@ -316,6 +316,32 @@ def mode_cmd(lab_id: str, mode: str = typer.Argument(None, help="challenge or wa
     typer.echo(f"{lab_id}: now in {r['mode']} mode")
 
 
+@app.command("inputs")
+def inputs_cmd(lab_id: str, values: list[str] = typer.Argument(None, help="NAME=value pairs, e.g. ISE_IP=192.168.1.50; "
+                                                                     "NAME= clears one; omit to show the settings")):
+    """Show or set a lab's settings: values from your own network the lab fills in, e.g. ISE_IP (3.5.0)."""
+    from . import inputs
+    lab = catalog.entry(lab_id).lab
+    if not lab.inputs:
+        typer.echo(f"{lab_id} has no lab settings")
+        return
+    if values:
+        pairs = {}
+        for v in values:
+            if "=" not in v:
+                typer.echo(f"expected NAME=value, got {v!r}", err=True)
+                raise typer.Exit(2)
+            k, _, val = v.partition("=")
+            pairs[k.strip()] = val
+        try:
+            inputs.save(lab, pairs)
+        except inputs.InputError as ex:
+            typer.echo(str(ex), err=True)
+            raise typer.Exit(1)
+    for i in inputs.describe(lab):
+        typer.echo(f"{i['name']} ({i['label']}): {i['value'] or '(not set, example ' + i['default'] + ')'}")
+
+
 @app.command("guide")
 def guide_cmd(source: Path = typer.Argument(..., help="challenge lab folder (lab.yaml + solution.cfg)"),
               write: bool = typer.Option(False, "--write", help="write guide.yaml (refuses to overwrite)")):

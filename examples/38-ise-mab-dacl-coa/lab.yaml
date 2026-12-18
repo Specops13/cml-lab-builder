@@ -1,0 +1,588 @@
+id: 38-ise-mab-dacl-coa
+type: walkthrough
+title: 'Walkthrough: ISE 3 - MAB, low-impact mode, downloadable ACLs and CoA'
+track: ENCOR
+blueprint:
+- 5.4.b
+- 5.2.a
+domain: 5.0 Security
+difficulty: 4
+platforms:
+- iosv
+summary: Part 3 of the ISE series. Authenticate a printer that has no supplicant with MAB (endpoint identity group,
+  fallback timers), roll the port to low-impact mode with a pre-auth ACL, lock the printer down with a downloadable ACL
+  from ISE, then use Change of Authorization to reauthenticate, quarantine and restore it from the ISE GUI.
+author: CML Lab Builder
+version: '1'
+inputs:
+- name: ISE_IP
+  label: ISE IP address
+  default: 192.168.1.50
+  pattern: '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'
+  help: The IP address of your ISE VM, on the LAN that CML's System Bridge is on (the same value in all four ISE labs).
+nodes:
+- name: SW1
+  kind: switch
+  x: 0
+  y: 0
+  config: |
+    ! IOSv-L2 access switch: labs 36-37 (RADIUS to ISE, 802.1X on Gi0/1) plus a printer and a server VLAN.
+    ip routing
+    vlan 10
+     name EMPLOYEE
+    vlan 20
+     name CONTRACTOR
+    vlan 30
+     name PRINTER
+    vlan 50
+     name SERVERS
+    vlan 99
+     name MGMT
+    vlan 999
+     name UNAUTH
+    ip dhcp excluded-address 10.10.0.1 10.10.0.9
+    ip dhcp excluded-address 10.20.0.1 10.20.0.9
+    ip dhcp excluded-address 10.30.0.1 10.30.0.9
+    ip dhcp pool EMPLOYEE
+     network 10.10.0.0 255.255.255.0
+     default-router 10.10.0.1
+    ip dhcp pool CONTRACTOR
+     network 10.20.0.0 255.255.255.0
+     default-router 10.20.0.1
+    ip dhcp pool PRINTER
+     network 10.30.0.0 255.255.255.0
+     default-router 10.30.0.1
+    dot1x system-auth-control
+    interface %if0%
+     description LAN (CML System Bridge) - management uplink
+     switchport mode access
+     switchport access vlan 99
+     spanning-tree portfast
+     spanning-tree bpdufilter enable
+     no shutdown
+    interface %if1%
+     description HOST1 - employee laptop (802.1X)
+     switchport mode access
+     switchport access vlan 999
+     authentication host-mode single-host
+     authentication port-control auto
+     authentication periodic
+     authentication timer reauthenticate server
+     dot1x pae authenticator
+     dot1x timeout tx-period 10
+     spanning-tree portfast
+     no shutdown
+    interface %if2%
+     description PRN1 - printer, no supplicant
+     switchport mode access
+     switchport access vlan 999
+     spanning-tree portfast
+     no shutdown
+    interface %if3%
+     description SRV1 - print server (static, not authenticated)
+     switchport mode access
+     switchport access vlan 50
+     spanning-tree portfast
+     no shutdown
+    interface Vlan10
+     description EMPLOYEE gateway
+     ip address 10.10.0.1 255.255.255.0
+     no shutdown
+    interface Vlan20
+     description CONTRACTOR gateway
+     ip address 10.20.0.1 255.255.255.0
+     no shutdown
+    interface Vlan30
+     description PRINTER gateway
+     ip address 10.30.0.1 255.255.255.0
+     no shutdown
+    interface Vlan50
+     description SERVERS gateway
+     ip address 10.50.0.1 255.255.255.0
+     no shutdown
+    interface Vlan99
+     description management - DHCP from the LAN
+     ip address dhcp
+     no shutdown
+    aaa new-model
+    radius server ISE
+     address ipv4 {{ISE_IP}} auth-port 1812 acct-port 1813
+     key C1sco-ISE-Lab1
+    aaa group server radius ISE-GROUP
+     server name ISE
+     ip radius source-interface Vlan99
+    aaa authentication dot1x default group ISE-GROUP
+    aaa authorization network default group ISE-GROUP
+    aaa accounting dot1x default start-stop group ISE-GROUP
+    radius-server attribute 6 on-for-login-auth
+    radius-server attribute 8 include-in-access-req
+    radius-server dead-criteria time 5 tries 3
+    radius-server deadtime 15
+- name: HOST1
+  kind: router
+  x: -200
+  y: 180
+  config: |
+    ! IOSv router playing an employee laptop: 802.1X supplicant (alice) from lab 37.
+    dot1x system-auth-control
+    dot1x credentials EMPLOYEE
+     username alice
+     password 0 Lab-Passw0rd1
+    interface %if0%
+     description to SW1 Gi0/1
+     ip address dhcp
+     dot1x pae supplicant
+     dot1x credentials EMPLOYEE
+     no shutdown
+    interface %if1%
+     description unused
+     no ip address
+     shutdown
+    interface %if2%
+     description unused
+     no ip address
+     shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+- name: PRN1
+  kind: router
+  x: 0
+  y: 200
+  config: |
+    ! IOSv router playing a network printer: no 802.1X supplicant, fixed MAC 0200.0000.0b02, DHCP.
+    interface %if0%
+     description to SW1 Gi0/2
+     mac-address 0200.0000.0b02
+     ip address dhcp
+     no shutdown
+    interface %if1%
+     description unused
+     no ip address
+     shutdown
+    interface %if2%
+     description unused
+     no ip address
+     shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+- name: SRV1
+  kind: router
+  x: 200
+  y: 180
+  config: |
+    ! IOSv router playing the print server in VLAN 50.
+    interface %if0%
+     description to SW1 Gi0/3
+     ip address 10.50.0.10 255.255.255.0
+     no shutdown
+    interface %if1%
+     description unused
+     no ip address
+     shutdown
+    interface %if2%
+     description unused
+     no ip address
+     shutdown
+    interface %if3%
+     description unused
+     no ip address
+     shutdown
+    ip route 0.0.0.0 0.0.0.0 10.50.0.1
+- name: LAN
+  kind: router
+  definition: external_connector
+  x: -250
+  y: 0
+  config: System Bridge
+links:
+- a:
+    node: LAN
+    port: 0
+  b:
+    node: SW1
+    port: 0
+- a:
+    node: SW1
+    port: 1
+  b:
+    node: HOST1
+    port: 0
+- a:
+    node: SW1
+    port: 2
+  b:
+    node: PRN1
+    port: 0
+- a:
+    node: SW1
+    port: 3
+  b:
+    node: SRV1
+    port: 0
+task: |
+  **ISE series, part 3 of 4.** Not every device can do 802.1X: printers, cameras and badge readers have no
+  supplicant. **MAB** (MAC Authentication Bypass) lets the switch send the device's MAC address to ISE instead. This
+  lab adds MAB, then two tools you need in a real rollout: **downloadable ACLs** (ISE decides what an endpoint may
+  reach, not just its VLAN) and **Change of Authorization** (ISE changes a session that is already up).
+
+  ### Before you start
+  - Labs 36 and 37 done in ISE: network device `SW1` (CoA port 1700), users and groups, allowed protocols
+    `LAB-WIRED` with **Process Host Lookup** ticked, and the policy set `LAB-WIRED` (Wired_802.1X **or** Wired_MAB).
+  - **Lab settings:** your ISE IP saved on this page before Build.
+
+  ### Topology
+  ```
+  your LAN (System Bridge) -- Gi0/0 [SW1] Gi0/1 -- [HOST1]  802.1X alice -> VLAN 10 (from lab 37)
+                                          Gi0/2 -- [PRN1]   printer, MAB  -> VLAN 30 (this lab)
+                                          Gi0/3 -- [SRV1]   print server 10.50.0.10, VLAN 50 (static)
+  ```
+  | VLAN | Name | Subnet | Gateway |
+  |---|---|---|---|
+  | 10 | EMPLOYEE | 10.10.0.0/24 | 10.10.0.1 (DHCP) |
+  | 30 | PRINTER | 10.30.0.0/24 | 10.30.0.1 (DHCP) |
+  | 50 | SERVERS | 10.50.0.0/24 | 10.50.0.1, SRV1 = 10.50.0.10 |
+  | 999 | UNAUTH | none | static VLAN of the controlled ports |
+
+  PRN1's MAC address is fixed: **`0200.0000.0b02`** (ISE writes it `02:00:00:00:0B:02`).
+steps:
+- id: baseline
+  title: Check the starting point (HOST1 on 802.1X, routing to the server)
+  explain: |
+    SW1 starts with lab 37's 802.1X port for HOST1, plus VLANs 30 and 50 and their gateways. HOST1 authenticates
+    as alice with lab 37's ISE policy and reaches SRV1 through SW1's SVIs. PRN1's port Gi0/2 has no
+    authentication yet and sits in VLAN 999, so PRN1 has no address.
+
+    If HOST1 is not authorized, fix lab 37's ISE side first (Live Logs tells you why).
+  verify:
+  - device: SW1
+    command: show authentication sessions
+    expect: '`Gi0/1  <mac>  dot1x  DATA  Auth` (or `Authz Success`). No session on Gi0/2.'
+  - device: HOST1
+    command: ping 10.50.0.10
+    expect: '`!!!!!` - employees reach the server VLAN.'
+  checks:
+  - id: base-sess-alice
+    description: HOST1 is authorized as alice in VLAN 10
+    device: SW1
+    command: show authentication sessions interface %if1% details
+    match:
+    - 'User-Name:\s+alice'
+    - 'Vlan (Group|Policy):\s+(Vlan:\s+)?10\b'
+    hint: Lab 37's ISE policy set (LAB-WIRED, rule Employees -> EMPLOYEE-VLAN10) must exist.
+  - id: base-host1-srv1
+    description: HOST1 reaches SRV1 (10.50.0.10)
+    device: HOST1
+    command: ping 10.50.0.10 repeat 5
+    min_success: 60
+- id: mab
+  title: MAB for the printer (endpoint identity group, policy rules, port fallback)
+  explain: |
+    With MAB the switch learns the endpoint's MAC from its first frame and sends an Access-Request whose
+    username and password are the MAC (`020000000b02`), with Service-Type **Call-Check**. That is what the
+    `Wired_MAB` condition matches. ISE then looks the MAC up in its **endpoint** database (*Process Host Lookup*),
+    not in the users.
+
+    A MAC is trivially spoofed, so MAB endpoints normally get **restricted** access (the next steps).
+
+    ### A. ISE GUI: endpoint identity group and the endpoint
+    1. **☰ > Administration > Identity Management > Groups > Endpoint Identity Groups > + Add**: Name `PRINTERS`,
+       Submit.
+    2. **☰ > Context Visibility > Endpoints**, click **+** (Add Endpoint): MAC Address `02:00:00:00:0B:02`, tick
+       **Static Group Assignment**, Identity Group `PRINTERS`, Description `PRN1 lab printer`. Save.
+       (On a real network you would let profiling put printers in a group automatically.)
+
+    ### B. ISE GUI: authorization profile
+    **Policy > Policy Elements > Results > Authorization > Authorization Profiles > + Add**: `PRINTER-VLAN30`,
+    ACCESS_ACCEPT, Common Tasks **VLAN** Tag ID `1`, ID/Name `30`. Submit.
+
+    ### C. ISE GUI: rules in the LAB-WIRED policy set
+    1. **Policy > Policy Sets > LAB-WIRED** (the `>`).
+    2. **Authentication Policy**: insert a rule `MAB` above Default: condition `Wired_MAB`, Use
+       `Internal Endpoints`. Open its **Options**: *If User not found* `CONTINUE` (the default): an unknown MAC
+       still reaches the authorization policy and falls to its Default rule, DenyAccess.
+    3. **Authorization Policy**: insert `Printers` above Default: condition **IdentityGroup · Name** *Equals*
+       `Endpoint Identity Groups:PRINTERS`, Profile `PRINTER-VLAN30`. **Save**.
+
+    ### D. SW1: 802.1X with MAB fallback on Gi0/2
+    - `authentication order dot1x mab`: try 802.1X first, then MAB. `authentication priority dot1x mab`: if a
+      supplicant shows up later, 802.1X wins over an existing MAB session.
+    - `mab` enables MAB on the port.
+    - The fallback waits for 802.1X to give up: about `tx-period x (max-reauth-req + 1)` seconds. With
+      `tx-period 5` and `max-reauth-req 1` that is ~10 s instead of the default ~90 s.
+  config:
+    SW1: |
+      interface %if2%
+       authentication order dot1x mab
+       authentication priority dot1x mab
+       authentication host-mode single-host
+       authentication port-control auto
+       authentication periodic
+       authentication timer reauthenticate server
+       mab
+       dot1x pae authenticator
+       dot1x timeout tx-period 5
+       dot1x max-reauth-req 1
+  verify:
+  - device: SW1
+    command: show authentication sessions interface %if2% details
+    expect: '`MAC Address: 0200.0000.0b02`, `User-Name: 020000000b02` (or `02-00-00-00-0B-02`), authorized,
+      `dot1x Failed over` / `Not run` and `mab Authc Success`, VLAN 30.'
+  - device: PRN1
+    command: show ip interface brief
+    expect: Gi0/0 with a 10.30.0.x address (give the DHCP client up to a minute, or bounce Gi0/0).
+  - device: PRN1
+    command: ping 10.30.0.1
+    expect: '`!!!!!`.'
+  checks:
+  - id: sw1-sess-prn1-mab
+    description: Gi0/2 is authorized by MAB for 0200.0000.0b02 in VLAN 30
+    device: SW1
+    command: show authentication sessions interface %if2% details
+    match:
+    - 'MAC Address:\s+0200\.0000\.0b02'
+    - 'Status:\s+(Authori[sz]ed|Authz Success)'
+    - 'mab\s+Authc Success'
+    - 'Vlan (Group|Policy):\s+(Vlan:\s+)?30\b'
+    hint: 'Live Logs: a MAB request that hits the Default authorization rule (DenyAccess) means the endpoint is not in
+      PRINTERS; no MAB row at all means the port never fell back (order dot1x mab, mab, Process Host Lookup).'
+  - id: prn1-dhcp-vlan30
+    description: PRN1 got a 10.30.0.x address
+    device: PRN1
+    command: show ip interface brief
+    match:
+    - '^%if0%\s+10\.30\.0\.\d+\s+YES\s+DHCP\s+up\s+up'
+  - id: sw1-cfg-gi2-mab
+    mode: config
+    description: Gi0/2 runs 802.1X then MAB
+    device: SW1
+    match:
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+authentication order dot1x mab'
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+authentication port-control auto'
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+mab\s*$'
+- id: low-impact
+  title: Rollout modes - move the printer port to low-impact mode
+  explain: |
+    Turning on closed mode everywhere at once locks out every device you forgot about. Real rollouts go in phases:
+
+    | Mode | Port config | Before authentication | Use |
+    |---|---|---|---|
+    | **Monitor** | `authentication open`, no ACL | everything passes | see in Live Logs who would fail, break nothing |
+    | **Low-impact** | `authentication open` + port ACL | only what the pre-auth ACL permits (DHCP, DNS, ...) | basic services before login, full access after |
+    | **Closed** | default (no `open`) | only EAPOL | full enforcement (lab 37) |
+
+    In low-impact mode the **port ACL** filters traffic before authentication. Careful: on IOS it **stays in force
+    after authorization** unless ISE sends a downloadable ACL, which replaces it for that session. So every
+    authorization result for a low-impact port should carry a dACL - the next step.
+
+    `ip device tracking` lets the switch learn the endpoint's IP address; IOS needs it to put that address into the
+    source of a dACL (`any` becomes the host's IP). If this IOSv-L2 build rejects it, apply the rest of the step and
+    go on: the dACL still downloads.
+  config:
+    SW1: |
+      ip access-list extended ACL-PREAUTH
+       remark low-impact: DHCP and DNS before authentication
+       permit udp any eq bootpc any eq bootps
+       permit udp any any eq domain
+       deny ip any any
+      interface %if2%
+       authentication open
+       ip access-group ACL-PREAUTH in
+      ip device tracking
+  verify:
+  - device: SW1
+    command: show ip access-lists ACL-PREAUTH
+    expect: The three entries, with match counters on the DHCP line.
+  - device: PRN1
+    command: ping 10.30.0.1
+    expect: '`.....` now - the pre-auth ACL still applies after MAB succeeded, as explained above. The dACL in the
+      next step fixes it.'
+  checks:
+  - id: sw1-cfg-low-impact
+    mode: config
+    description: Gi0/2 is in low-impact mode (authentication open + ACL-PREAUTH in)
+    device: SW1
+    match:
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+authentication open'
+    - '^interface %if2%\s*\n(?:[ \t].*\n)*?[ \t]+ip access-group ACL-PREAUTH in'
+    - '^ip access-list extended ACL-PREAUTH\s*\n(?:[ \t].*\n)*?[ \t]+permit udp any eq bootpc any eq bootps'
+- id: dacl
+  title: A downloadable ACL from ISE for the printer
+  explain: |
+    A **dACL** is an ACL that lives in ISE. The Access-Accept names it (`ACS:CiscoSecure-Defined-ACL`), the switch
+    downloads the entries in a second RADIUS request and applies them to this session only. Change the ACL once in
+    ISE and every switch uses the new version at the next authentication.
+
+    The printer may: get DHCP, resolve names, ping its gateway, and print to SRV1 on TCP 9100. Nothing else.
+
+    ### A. ISE GUI: the dACL
+    1. **☰ > Policy > Policy Elements > Results > Authorization > Downloadable ACLs > + Add**.
+    2. Name `PRINTER-DACL`, IP version `IPv4`, **DACL Content**:
+       ```
+       permit udp any any eq bootps
+       permit udp any any eq domain
+       permit icmp any host 10.30.0.1
+       permit tcp any host 10.50.0.10 eq 9100
+       deny ip any any
+       ```
+    3. Click **Check DACL Syntax**, then **Submit**.
+
+    ### B. ISE GUI: attach it to the printer result
+    **Authorization Profiles > PRINTER-VLAN30**: under **Common Tasks** tick **DACL Name** and pick
+    `PRINTER-DACL` (keep the VLAN). **Save**. The *Attributes Details* now also shows
+    `DACL = PRINTER-DACL`.
+
+    ### C. SW1
+    `radius-server vsa send authentication` lets SW1 send and accept Cisco vendor-specific attributes
+    (`cisco-av-pair`), which carry the dACL name. Then make PRN1 authenticate again so it gets the new result:
+    ```
+    clear authentication sessions interface GigabitEthernet0/2
+    ```
+    (In the next step ISE does this itself with CoA.)
+
+    ### Check from PRN1
+    - `ping 10.30.0.1` works again (permitted).
+    - `ping 10.50.0.10` fails: ICMP to the server is not in the dACL. `telnet 10.50.0.10 9100` would be permitted.
+    - `show ip access-lists` on SW1 lists `xACSACLx-IP-PRINTER-DACL-<version>` with the five entries, the source
+      `any` replaced by PRN1's address when device tracking runs.
+  config:
+    SW1: |
+      radius-server vsa send authentication
+      radius-server vsa send accounting
+  verify:
+  - device: SW1
+    command: show authentication sessions interface %if2% details
+    expect: 'Under *Server Policies*: `ACS ACL: xACSACLx-IP-PRINTER-DACL-<version>` next to the VLAN 30.'
+  - device: SW1
+    command: show ip access-lists
+    expect: '`Extended IP access list xACSACLx-IP-PRINTER-DACL-... (per-user)` with the five entries.'
+  - device: PRN1
+    command: ping 10.50.0.10
+    expect: '`.....` - denied by the dACL.'
+  checks:
+  - id: sw1-sess-prn1-dacl
+    description: PRN1's session carries the PRINTER-DACL from ISE
+    device: SW1
+    command: show authentication sessions interface %if2% details
+    match:
+    - 'ACS ACL:\s+xACSACLx-IP-PRINTER-DACL-[0-9a-fA-F]+'
+    hint: 'Run `clear authentication sessions interface Gi0/2` after changing the profile. In Live Logs the MAB row
+      should be followed by a second row for the dACL download (`#ACSACL#-IP-PRINTER-DACL-...`).'
+  - id: sw1-dacl-downloaded
+    description: The dACL entries are on SW1
+    device: SW1
+    command: show ip access-lists
+    match:
+    - 'Extended IP access list xACSACLx-IP-PRINTER-DACL-[0-9a-fA-F]+'
+    - 'permit tcp any host 10\.50\.0\.10 eq 9100'
+  - id: prn1-ping-gw-dacl
+    description: PRN1 still reaches its gateway (permitted)
+    device: PRN1
+    command: ping 10.30.0.1 repeat 5
+    min_success: 60
+  - id: prn1-ping-srv-denied
+    description: PRN1 cannot ping SRV1 (denied by the dACL)
+    device: PRN1
+    command: ping 10.50.0.10 repeat 5
+    match:
+    - 'Success rate is 0 percent'
+    hint: If this ping works, PRN1's session has no dACL yet (see the check above).
+  - id: sw1-cfg-vsa
+    mode: config
+    description: SW1 sends Cisco VSAs in authentication
+    device: SW1
+    match:
+    - '^radius-server vsa send authentication'
+- id: coa
+  title: Change of Authorization from the ISE GUI (reauthenticate, quarantine, restore)
+  explain: |
+    So far only the switch started conversations. **CoA** (RFC 5176) lets ISE send a request **to** the switch
+    (UDP **1700** on Cisco, the CoA port in the network device) to reauthenticate a session, bounce the port or
+    shut it. ISE uses it after posture or profiling changes and when an admin acts.
+
+    SW1 has to accept CoA from ISE: `aaa server radius dynamic-author` with ISE as `client` and the same key as the
+    network device's shared secret. `auth-type any` accepts a CoA when any of the session attributes match.
+
+    ### A. Reauthenticate from ISE
+    1. **☰ > Operations > RADIUS > Live Sessions**. Find PRN1 (`02:00:00:00:0B:02`).
+    2. In its row open **CoA Action** (*Show CoA Actions*) and choose **Session reauthentication**.
+    3. ISE shows *CoA succeeded*; **Live Logs** has a `Dynamic Authorization succeeded` row, followed by a new MAB
+       authentication from SW1. (`Port bounce` does the same with a link flap - for devices that must renew
+       DHCP in a new VLAN.)
+
+    ### B. Quarantine the printer
+    1. **Policy > Policy Sets > LAB-WIRED > Authorization Policy**: insert `Blocked` at the **top**: condition
+       **IdentityGroup · Name** *Equals* `Endpoint Identity Groups:Blocked List`, Profile `DenyAccess`. Save.
+    2. **Context Visibility > Endpoints**, tick PRN1, **Edit**: Identity Group `Blocked List` (static). Save.
+    3. Live Sessions > PRN1 > **Session reauthentication**.
+    4. SW1: `show authentication sessions interface Gi0/2 details` shows `mab  Authc Failed` (or the session
+       unauthorized); PRN1 can no longer ping 10.30.0.1. Live Logs shows the reject with rule `Blocked`.
+
+    ### C. Restore
+    Put PRN1 back in `PRINTERS` and send **Session reauthentication** again: authorized, VLAN 30, PRINTER-DACL.
+    The checks of this step need the restored state.
+  config:
+    SW1: |
+      aaa server radius dynamic-author
+       client {{ISE_IP}} server-key C1sco-ISE-Lab1
+       auth-type any
+  verify:
+  - device: SW1
+    command: show running-config | section dynamic-author
+    expect: '`aaa server radius dynamic-author` with `client {{ISE_IP}} server-key 7 ...` and `auth-type any`.'
+  - device: SW1
+    command: show authentication sessions
+    expect: 'After the restore: `Gi0/2  0200.0000.0b02  mab  DATA  Auth` (or `Authz Success`).'
+  checks:
+  - id: sw1-cfg-coa
+    mode: config
+    description: SW1 accepts CoA from ISE
+    device: SW1
+    match:
+    - '^aaa server radius dynamic-author\s*\n(?:[ \t].*\n)*?[ \t]+client {{ISE_IP}} server-key'
+    - '^aaa server radius dynamic-author\s*\n(?:[ \t].*\n)*?[ \t]+auth-type any'
+  - id: sw1-sess-summary
+    description: Both endpoints are authorized again (dot1x on Gi0/1, MAB on Gi0/2)
+    device: SW1
+    command: show authentication sessions
+    match:
+    - '^%if1s%\s+\S+\s+dot1x\s+DATA\s+(Auth|Authz Success)\b'
+    - '^%if2s%\s+0200\.0000\.0b02\s+mab\s+DATA\s+(Auth|Authz Success)\b'
+    hint: Move PRN1 back to the PRINTERS group in ISE and send Session reauthentication from Live Sessions.
+solution_summary: |
+  **What you built:** MAB for PRN1 (endpoint group `PRINTERS`, rule `MAB` -> Internal Endpoints, rule `Printers` ->
+  `PRINTER-VLAN30`), low-impact mode on Gi0/2, the dACL `PRINTER-DACL` in the printer's result, and CoA from ISE.
+
+  **SW1**
+  ```
+  interface GigabitEthernet0/2
+   authentication order dot1x mab
+   authentication priority dot1x mab
+   authentication port-control auto
+   authentication open
+   ip access-group ACL-PREAUTH in
+   mab
+   dot1x pae authenticator
+   dot1x timeout tx-period 5
+   dot1x max-reauth-req 1
+  ip access-list extended ACL-PREAUTH
+   permit udp any eq bootpc any eq bootps
+   permit udp any any eq domain
+   deny ip any any
+  radius-server vsa send authentication
+  aaa server radius dynamic-author
+   client <ISE IP> server-key C1sco-ISE-Lab1
+   auth-type any
+  ```
+
+  **Why it works:** a device with no supplicant times out of 802.1X and falls back to MAB; ISE finds its MAC in an
+  endpoint group and returns a VLAN plus a dACL, which replaces the low-impact pre-auth ACL for that session. CoA lets
+  ISE re-run that decision on a live session, so a group change takes effect at once. Next: lab 39, TACACS+.
+hints:
+- MAB is a lookup of the MAC in ISE's endpoint database - the endpoint must be known and the request must reach a MAB rule.
+- On the port - authentication order dot1x mab plus mab; in ISE - Process Host Lookup in the allowed protocols.
+- dACLs need cisco-av-pair (radius-server vsa send authentication); CoA needs aaa server radius dynamic-author with ISE as
+  client.

@@ -1656,6 +1656,164 @@
       ]
     },
     {
+      "file": "36-ise-radius-bringup.cmllab",
+      "sha256": "179c84267a66d0a80bf916038ae9ca2634d10188b60ea2f563b8e4c24d02c039",
+      "size": 8103,
+      "kind": "lab",
+      "id": "36-ise-radius-bringup",
+      "title": "Walkthrough: ISE 1 - connect a CML switch to ISE over RADIUS",
+      "version": "1",
+      "description": "Part 1 of the ISE series. Put an IOSv-L2 switch on your LAN through a CML System Bridge, add it to your ISE 3.4 VM as a network device, point its AAA at ISE over RADIUS, create the lab users and groups, then prove the path with test aaa and the ISE Live Logs, including a failed login and a wrong shared secret.",
+      "blueprint": [
+        "5.1.b"
+      ],
+      "nodes": 2,
+      "difficulty": 2,
+      "type": "walkthrough",
+      "ram_gb": 0.8,
+      "domain": "5.0 Security",
+      "track": "ENCOR",
+      "platforms": [
+        "iosv"
+      ],
+      "node_types": [
+        "external_connector",
+        "iosvl2"
+      ],
+      "exams": [
+        "ENCOR 5.1.b",
+        "CCNA 2.8",
+        "CCNA 5.8",
+        "ENARSI 3.1",
+        "CCIE-EI 4.1.b"
+      ],
+      "topics": [
+        "security",
+        "walkthrough",
+        "encor"
+      ]
+    },
+    {
+      "file": "37-ise-dot1x-dynamic-vlan.cmllab",
+      "sha256": "7cc9cc30972f197392fb7c72e90e9fd5dc9b3420effcc0abde217aff898be05b",
+      "size": 9775,
+      "kind": "lab",
+      "id": "37-ise-dot1x-dynamic-vlan",
+      "title": "Walkthrough: ISE 2 - wired 802.1X with dynamic VLAN assignment",
+      "version": "1",
+      "description": "Part 2 of the ISE series. Build an ISE 3.4 policy set for wired 802.1X (allowed protocols, authorization profiles that return a VLAN), turn on 802.1X in closed mode on two IOSv-L2 access ports, and log two IOSv supplicants in as an employee and a contractor that land in different VLANs. Then add a critical VLAN for an ISE outage.",
+      "blueprint": [
+        "5.4.b",
+        "5.1.b"
+      ],
+      "nodes": 4,
+      "difficulty": 3,
+      "type": "walkthrough",
+      "ram_gb": 1.8,
+      "domain": "5.0 Security",
+      "track": "ENCOR",
+      "platforms": [
+        "iosv"
+      ],
+      "node_types": [
+        "external_connector",
+        "iosv",
+        "iosvl2"
+      ],
+      "exams": [
+        "ENCOR 5.4.b",
+        "ENCOR 5.1.b",
+        "ENARSI 3.1",
+        "CCIE-EI 4.1.b"
+      ],
+      "topics": [
+        "security",
+        "switching",
+        "walkthrough",
+        "encor"
+      ]
+    },
+    {
+      "file": "38-ise-mab-dacl-coa.cmllab",
+      "sha256": "1d764e2862f7d1d422c57ac05401a1739e4333a809b962ad04ac3fb486e908c0",
+      "size": 9768,
+      "kind": "lab",
+      "id": "38-ise-mab-dacl-coa",
+      "title": "Walkthrough: ISE 3 - MAB, low-impact mode, downloadable ACLs and CoA",
+      "version": "1",
+      "description": "Part 3 of the ISE series. Authenticate a printer that has no supplicant with MAB (endpoint identity group, fallback timers), roll the port to low-impact mode with a pre-auth ACL, lock the printer down with a downloadable ACL from ISE, then use Change of Authorization to reauthenticate, quarantine and restore it from the ISE GUI.",
+      "blueprint": [
+        "5.4.b",
+        "5.2.a"
+      ],
+      "nodes": 5,
+      "difficulty": 4,
+      "type": "walkthrough",
+      "ram_gb": 2.2,
+      "domain": "5.0 Security",
+      "track": "ENCOR",
+      "platforms": [
+        "iosv"
+      ],
+      "node_types": [
+        "external_connector",
+        "iosv",
+        "iosvl2"
+      ],
+      "exams": [
+        "ENCOR 5.4.b",
+        "ENCOR 5.2.a",
+        "ENCOR 5.1.b",
+        "CCNA 5.6",
+        "CCIE-EI 4.1.b"
+      ],
+      "topics": [
+        "security",
+        "switching",
+        "walkthrough",
+        "encor"
+      ]
+    },
+    {
+      "file": "39-ise-tacacs-device-admin.cmllab",
+      "sha256": "1aa44f018716ce95ef4cf1c3ba632b778dca085ec69f5b9c589507bb39410147",
+      "size": 6892,
+      "kind": "lab",
+      "id": "39-ise-tacacs-device-admin",
+      "title": "Walkthrough: ISE 4 - TACACS+ device administration (SSH logins, shell profiles, command sets)",
+      "version": "1",
+      "description": "Part 4 of the ISE series. Turn on ISE 3.4 Device Administration, give SW1 a TACACS+ secret, build shell profiles and command sets, and point SW1's VTY logins, exec and command authorization and command accounting at ISE with a local fallback. Then log in over SSH as a full admin and as a show-only helpdesk user.",
+      "blueprint": [
+        "5.1.b"
+      ],
+      "nodes": 2,
+      "difficulty": 3,
+      "type": "walkthrough",
+      "ram_gb": 0.8,
+      "domain": "5.0 Security",
+      "track": "ENCOR",
+      "platforms": [
+        "iosv"
+      ],
+      "node_types": [
+        "external_connector",
+        "iosvl2"
+      ],
+      "exams": [
+        "ENCOR 5.1.a",
+        "ENCOR 5.1.b",
+        "CCNA 2.8",
+        "CCNA 5.3",
+        "ENARSI 3.1",
+        "CCIE-EI 4.1.b"
+      ],
+      "topics": [
+        "security",
+        "walkthrough",
+        "encor"
+      ]
+    },
+    {
       "file": "data-center.cmlcourse",
       "sha256": "b4b6068514fe63db3dde3629651bfa52a5e2c485bfcc88230b6b761c8f492fe8",
       "size": 477,
@@ -1763,6 +1921,27 @@
         "routing-policy",
         "bgp",
         "vrf",
+        "encor"
+      ]
+    },
+    {
+      "file": "ise-network-access.cmlcourse",
+      "sha256": "8ba3dc376b33ced1ac8f899855947164c7fd94c0ace714816fba6bcbf2614ff9",
+      "size": 35945,
+      "kind": "course",
+      "id": "ise-network-access",
+      "title": "ISE series: RADIUS, 802.1X, MAB and TACACS+ with a real ISE VM",
+      "description": "Four walkthroughs in order that connect CML IOSv-L2 switches to your own Cisco ISE 3.4 VM (outside CML, on the LAN of CML's System Bridge): RADIUS to ISE with users and Live Logs, wired 802.1X with dynamic VLANs, MAB with low-impact mode, a downloadable ACL and CoA, then TACACS+ device administration with command sets. Set your ISE IP under Lab settings in each lab. Needs CML Lab Builder 3.5.0 or later. Its labs come from the lab library.",
+      "labs": [
+        "36-ise-radius-bringup",
+        "37-ise-dot1x-dynamic-vlan",
+        "38-ise-mab-dacl-coa",
+        "39-ise-tacacs-device-admin"
+      ],
+      "ram_gb": 2.2,
+      "topics": [
+        "security",
+        "switching",
         "encor"
       ]
     },

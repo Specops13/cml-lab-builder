@@ -40,6 +40,10 @@ def do_build(settings, lab_id, progress, rebuild=False, client_factory=None, mod
         set_mode(lab_id, mode)
         progress(f"Mode: {mode} (switch any time on the lab page or with `cmllab mode`)")
     lab = catalog.get(lab_id)
+    from . import inputs
+    if inputs.missing(lab):
+        raise ValueError(f"set {', '.join(inputs.missing(lab))} under Lab settings on the lab page first "
+                         f"(or `cml-lab-builder inputs {lab_id} NAME=value`)")
     cml = make_cml(settings, client_factory)
     cl = cml.build(lab, start=True, rebuild=rebuild, progress=progress)
     progress(f"Lab ready in CML: {cl.title} (id {cl.id})")

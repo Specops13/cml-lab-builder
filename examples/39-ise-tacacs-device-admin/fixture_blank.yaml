@@ -1,0 +1,6 @@
+# Starting config: management VLAN only, no SSH key, no AAA.
+SW1:
+  show ip ssh: |
+    SSH Disabled - version 1.99
+    %Please create RSA keys to enable SSH (and of atleast 768 bits for SSH v2).
+  show tacacs: ''

@@ -1,0 +1,375 @@
+id: 36-ise-radius-bringup
+type: walkthrough
+title: 'Walkthrough: ISE 1 - connect a CML switch to ISE over RADIUS'
+track: ENCOR
+blueprint:
+- 5.1.b
+domain: 5.0 Security
+difficulty: 2
+platforms:
+- iosv
+summary: Part 1 of the ISE series. Put an IOSv-L2 switch on your LAN through a CML System Bridge, add it to your ISE
+  3.4 VM as a network device, point its AAA at ISE over RADIUS, create the lab users and groups, then prove the path
+  with test aaa and the ISE Live Logs, including a failed login and a wrong shared secret.
+author: CML Lab Builder
+version: '1'
+inputs:
+- name: ISE_IP
+  label: ISE IP address
+  default: 192.168.1.50
+  pattern: '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'
+  help: The IP address of your ISE VM, on the LAN that CML's System Bridge is on (the same value in all four ISE labs).
+nodes:
+- name: SW1
+  kind: switch
+  x: 0
+  y: 0
+  config: |
+    ! IOSv-L2 access switch. Gi0/0 is cabled to your LAN through the CML System Bridge.
+    interface %if0%
+     description LAN (CML System Bridge) - management uplink
+     no shutdown
+    interface %if1%
+     description unused
+     shutdown
+    interface %if2%
+     description unused
+     shutdown
+    interface %if3%
+     description unused
+     shutdown
+- name: LAN
+  kind: router
+  definition: external_connector
+  x: -250
+  y: 0
+  config: System Bridge
+links:
+- a:
+    node: LAN
+    port: 0
+  b:
+    node: SW1
+    port: 0
+task: |
+  **ISE series, part 1 of 4.** In this series you connect CML switches to a real Cisco ISE 3.4 VM and build wired
+  network access control step by step:
+
+  | Lab | What you build |
+  |---|---|
+  | **36 (this one)** | The RADIUS path: SW1 on your LAN, SW1 as an ISE network device, AAA to ISE, users and groups, Live Logs |
+  | 37 | 802.1X with dynamic VLANs: a policy set, authorization profiles and two IOSv supplicants |
+  | 38 | MAB for a device without a supplicant, low-impact mode, a downloadable ACL and Change of Authorization (CoA) |
+  | 39 | TACACS+ device administration: SSH logins, shell profiles and command sets from ISE |
+
+  The ISE configuration you make here (network device, groups, users) is used by the next labs, so do them in order.
+
+  ### Before you start
+  - **ISE 3.4 VM** installed and reachable in a browser (`https://<ISE IP>`), logged in as the GUI admin. A fresh
+    install runs on the built-in **90-day evaluation license**, which turns on every feature this series uses
+    (including TACACS+ in lab 39). Give the VM time: after the first boot the GUI takes 20-30 minutes to come up.
+  - ISE sits on the **same LAN** as your CML server's **System Bridge** (bridge0), and that LAN has a DHCP server.
+    SW1's management SVI gets its address from it.
+  - **Lab settings:** enter your ISE IP address on this page and click **Save settings** before you build. The app
+    fills it in to every config line and check that needs it (`{{ISE_IP}}` below).
+
+  ### Topology
+  ```
+  your LAN (System Bridge) ---- Gi0/0 [SW1, IOSv-L2]          ISE 3.4 VM {{ISE_IP}}
+         |                                                         |
+         +---------------------- same LAN ------------------------+
+  ```
+  SW1 is an **IOSv-L2** switch: CML's IOL-L2 image accepts 802.1X commands but does not run 802.1X, so the whole
+  series uses IOSv-L2 (`platforms: iosv`). RAM for this lab is tiny; ISE itself runs outside CML.
+
+  ### Values used in this series
+  | Item | Value |
+  |---|---|
+  | RADIUS shared secret | `C1sco-ISE-Lab1` |
+  | SW1 management | VLAN 99 `MGMT`, `interface Vlan99` by DHCP from your LAN |
+  | ISE network device | `SW1`, IP = your LAN subnet (for example `192.168.1.0/24`), location `LAB`, type `ACCESS-SWITCH` |
+  | ISE users (password `Lab-Passw0rd1`) | `alice` in group `EMPLOYEES`, `bob` in group `CONTRACTORS` |
+steps:
+- id: lan-mgmt
+  title: Put SW1 on your LAN (VLAN 99, DHCP) and reach ISE
+  explain: |
+    RADIUS is plain IP: the switch (the **network access device**, NAD) sends UDP 1812 (authentication) and 1813
+    (accounting) to ISE, and ISE answers to the source address of the request. So first SW1 needs an IP address on
+    a network that can reach ISE.
+
+    The uplink Gi0/0 is cabled to CML's **System Bridge**, which is bridged to your LAN. Make it an access port in a
+    management VLAN, create the SVI `Vlan99` and let it take an address from your LAN's DHCP server.
+    - `spanning-tree bpdufilter enable` stops SW1 sending BPDUs into your home/lab LAN. Without it your real
+      switch may see a new root bridge candidate or err-disable the port (BPDU guard).
+    - `spanning-tree portfast` lets the port forward at once.
+
+    ISE identifies a NAD by the **source IP of the RADIUS packet**, so in the next step you add SW1 to ISE by
+    subnet. A DHCP address can change; a subnet entry still matches.
+  config:
+    SW1: |
+      vlan 99
+       name MGMT
+      interface %if0%
+       switchport mode access
+       switchport access vlan 99
+       spanning-tree portfast
+       spanning-tree bpdufilter enable
+       no shutdown
+      interface Vlan99
+       description management - DHCP from the LAN
+       ip address dhcp
+       no shutdown
+  verify:
+  - device: SW1
+    command: show ip interface brief | include Vlan99
+    expect: '`Vlan99  192.168.x.y  YES DHCP  up  up` (an address from your LAN). If it stays `unassigned`, wait 30 s:
+      the DHCP client retries. Still nothing: check that CML''s System Bridge is on the LAN with DHCP.'
+  - device: SW1
+    command: ping {{ISE_IP}}
+    expect: '`!!!!!` (the first packet may be a `.` while ARP resolves). No replies: SW1 and ISE are not on the same
+      LAN, or a firewall on the LAN drops ICMP.'
+  checks:
+  - id: sw1-vlan99-dhcp
+    description: Vlan99 has a DHCP address and is up/up
+    device: SW1
+    command: show ip interface brief
+    match:
+    - '^Vlan99\s+\d+\.\d+\.\d+\.\d+\s+YES\s+DHCP\s+up\s+up'
+    hint: Gi0/0 must be an access port in VLAN 99 and `interface Vlan99` needs `ip address dhcp` and `no shutdown`.
+  - id: sw1-ping-ise
+    description: SW1 reaches ISE
+    device: SW1
+    command: ping {{ISE_IP}} repeat 5
+    min_success: 60
+    hint: Check the ISE IP under Lab settings and that ISE is on the LAN the System Bridge connects to.
+  - id: sw1-cfg-uplink
+    mode: config
+    description: Gi0/0 is an access port in VLAN 99 with BPDU filter
+    device: SW1
+    match:
+    - '^interface %if0%\s*\n(?:[ \t].*\n)*?[ \t]+switchport access vlan 99'
+    - '^interface %if0%\s*\n(?:[ \t].*\n)*?[ \t]+spanning-tree bpdufilter enable'
+    - '^interface Vlan99\s*\n(?:[ \t].*\n)*?[ \t]+ip address dhcp'
+- id: radius-to-ise
+  title: Add SW1 to ISE as a network device, then point SW1's AAA at ISE
+  explain: |
+    Two halves that must agree: ISE only answers RADIUS from devices it knows, and both sides must use the same
+    **shared secret** (it signs the packets and hides the password attribute).
+
+    ### A. ISE GUI: network device groups
+    1. Open the menu (**☰**, top left) > **Administration > Network Resources > Network Device Groups**.
+    2. Under **All Groups**, click **Add**: Name `LAB`, Parent Group **All Locations**, Save.
+    3. **Add** again: Name `ACCESS-SWITCH`, Parent Group **All Device Types**, Save.
+
+    Device groups become policy conditions later (`DEVICE:Location`, `DEVICE:Device Type`); lab 39's TACACS+ policy
+    matches on `ACCESS-SWITCH`.
+
+    ### B. ISE GUI: the network device
+    1. **Administration > Network Resources > Network Devices > + Add**.
+    2. Name `SW1`, Description `CML IOSv-L2 lab switch`.
+    3. **IP Address**: your LAN subnet and mask, for example `192.168.1.0` / `24` (SW1's address comes from DHCP, so
+       the subnet keeps matching). Use the exact address with `/32` instead if you prefer to pin it.
+    4. **Device Profile**: `Cisco`. **Network Device Group**: Location `All Locations#LAB`, Device Type
+       `All Device Types#ACCESS-SWITCH`.
+    5. Tick **RADIUS Authentication Settings**, Shared Secret `C1sco-ISE-Lab1`. Leave **CoA Port** at `1700`
+       (lab 38 uses it).
+    6. **Submit**.
+
+    ### C. SW1 CLI: AAA to ISE
+    `aaa new-model` switches IOS to method lists. This lab only defines lists for **802.1X** (`dot1x`) and
+    **network authorization** (the VLAN/ACL that ISE returns); it does **not** touch `aaa authentication login`,
+    so the console still logs in as before.
+    - `radius server ISE` defines the server (address, ports, key); `aaa group server radius ISE-GROUP` groups
+      servers so method lists can refer to them. `ip radius source-interface Vlan99` pins the source address of the
+      requests (it must be inside the subnet you added in ISE).
+    - `aaa accounting dot1x ... start-stop` sends session start/stop records (ISE Live Sessions are built from them).
+    - `radius-server attribute 6 on-for-login-auth` and `attribute 8 include-in-access-req` add the Service-Type and
+      the client's IP to requests (ISE shows the IP in Live Logs and dACLs need it in lab 38).
+    - `radius-server dead-criteria` / `deadtime`: after 3 unanswered tries within 5 s ISE is marked dead for 15
+      minutes - 802.1X can then use a fallback (lab 37).
+  config:
+    SW1: |
+      aaa new-model
+      radius server ISE
+       address ipv4 {{ISE_IP}} auth-port 1812 acct-port 1813
+       key C1sco-ISE-Lab1
+      aaa group server radius ISE-GROUP
+       server name ISE
+       ip radius source-interface Vlan99
+      aaa authentication dot1x default group ISE-GROUP
+      aaa authorization network default group ISE-GROUP
+      aaa accounting dot1x default start-stop group ISE-GROUP
+      radius-server attribute 6 on-for-login-auth
+      radius-server attribute 8 include-in-access-req
+      radius-server dead-criteria time 5 tries 3
+      radius-server deadtime 15
+  verify:
+  - device: SW1
+    command: show aaa servers
+    expect: '`RADIUS: id 1, priority 1, host {{ISE_IP}}, auth-port 1812, acct-port 1813` and `State: current UP`.
+      The counters stay at 0 until the next step sends a request.'
+  - device: SW1
+    command: show running-config | section radius
+    expect: The server, the group with the source interface, and the key stored as `key 7 ...` (IOS hides it).
+  checks:
+  - id: sw1-aaa-server
+    description: SW1 has ISE as a RADIUS server (1812/1813) in state UP
+    device: SW1
+    command: show aaa servers
+    match:
+    - 'RADIUS: id \d+, priority \d+, host {{ISE_IP}}, auth-port 1812, acct-port 1813'
+    - 'State: current UP'
+    hint: Check `radius server ISE` (address ipv4 ... auth-port 1812 acct-port 1813) and `aaa new-model`.
+  - id: sw1-cfg-aaa
+    mode: config
+    description: aaa new-model with dot1x, network authorization and accounting lists to ISE-GROUP
+    device: SW1
+    match:
+    - '^aaa new-model'
+    - '^aaa group server radius ISE-GROUP\s*\n(?:[ \t].*\n)*?[ \t]+server name ISE'
+    - '^aaa group server radius ISE-GROUP\s*\n(?:[ \t].*\n)*?[ \t]+ip radius source-interface Vlan99'
+    - '^aaa authentication dot1x default group ISE-GROUP'
+    - '^aaa authorization network default group ISE-GROUP'
+    - '^aaa accounting dot1x default start-stop group ISE-GROUP'
+  - id: sw1-cfg-radius-server
+    mode: config
+    description: radius server ISE points at the ISE IP on 1812/1813
+    device: SW1
+    match:
+    - '^radius server ISE\s*\n(?:[ \t].*\n)*?[ \t]+address ipv4 {{ISE_IP}} auth-port 1812 acct-port 1813'
+- id: identities
+  title: Create the lab users and groups in ISE, then test with test aaa
+  explain: |
+    ISE's **internal identity store** is enough for this series (no Active Directory needed).
+
+    ### A. ISE GUI: user identity groups
+    1. **☰ > Administration > Identity Management > Groups**.
+    2. In the left tree open **User Identity Groups**, click **+ Add**: Name `EMPLOYEES`, Submit.
+    3. Add `CONTRACTORS` the same way.
+
+    ### B. ISE GUI: users
+    1. **Administration > Identity Management > Identities > Users > + Add**.
+    2. Username `alice`, **Login Password** `Lab-Passw0rd1` (type it twice), **User Groups** `EMPLOYEES`. Submit.
+    3. Add `bob` with the same password in group `CONTRACTORS`.
+
+    ISE's default password policy wants upper and lower case and a digit, and refuses the username or the word
+    `cisco` inside the password - that is why the series uses `Lab-Passw0rd1`.
+
+    ### C. Test from SW1
+    `test aaa` sends a real RADIUS Access-Request (PAP) without needing a client:
+    ```
+    test aaa group ISE-GROUP alice Lab-Passw0rd1 new-code
+    ```
+    `User successfully authenticated` means ISE answered **Access-Accept**. ISE's **Default** policy set handled
+    it: the default authentication rule checks the internal users, and the built-in authorization rule
+    `Basic_Authenticated_Access` returns PermitAccess.
+
+    ### D. ISE GUI: Live Logs
+    **☰ > Operations > RADIUS > Live Logs**. Each request is one row: a green tick (pass) or red cross (fail),
+    the identity, the **Network Device** (`SW1`), the **Authentication Policy** and **Authorization Policy** rules
+    that matched, and the result. Click the **magnifier** in the *Details* column: the report shows the overview,
+    the authentication details and every step ISE took (`11001 Received RADIUS Access-Request` ...
+    `11002 Returned RADIUS Access-Accept`). This page is the first place to look for every problem in this series.
+  verify:
+  - device: SW1
+    command: show aaa servers
+    expect: 'Under `Authen:` the `request` counter went up and `Response: accept 1`.'
+  checks:
+  - id: sw1-radius-accept
+    description: ISE has answered at least one request with Access-Accept
+    device: SW1
+    command: show aaa servers
+    match:
+    - 'Authen: request \d+.*\n\s+Response: accept [1-9]\d*'
+    hint: 'Run `test aaa group ISE-GROUP alice Lab-Passw0rd1 new-code` on SW1. A timeout means ISE drops the request
+      (wrong NAD IP or secret, see Live Logs); a reject means the user or password is wrong.'
+- id: failure-drill
+  title: Read failures in ISE Live Logs (wrong password, wrong shared secret)
+  explain: |
+    Most ISE trouble is one of three things. Cause each one on purpose and look at it from both sides.
+
+    **1. Wrong password.** On SW1:
+    ```
+    test aaa group ISE-GROUP alice WrongPass1 new-code
+    ```
+    SW1 prints `User rejected`. In **Live Logs** the row has a red cross; the failure reason is
+    `22040 Wrong password or invalid shared secret`, and the details show which identity store rejected it.
+
+    **2. Wrong shared secret.** Change the key on SW1, test, then put it back:
+    ```
+    configure terminal
+     radius server ISE
+      key WrongSecret
+     end
+    test aaa group ISE-GROUP alice Lab-Passw0rd1 new-code
+    configure terminal
+     radius server ISE
+      key C1sco-ISE-Lab1
+     end
+    ```
+    With PAP, ISE cannot decrypt the password correctly, so the same `22040` appears (the reason text names both
+    causes for exactly this reason). A request that carries a Message-Authenticator fails earlier with
+    `11036 The Message-Authenticator RADIUS attribute is invalid`. Since one good login worked a minute ago, the
+    secret is the suspect.
+
+    **3. Unknown device.** If ISE does not know the source IP (wrong subnet in the network device), it drops the
+    request silently: SW1 shows a **timeout**, and ISE raises an alarm `5405 RADIUS Request dropped` / *Unknown NAD*
+    on the Home dashboard (**☰ > Operations > Reports > Audit/Diagnostics** or the **Alarms** dashlet).
+    Fix by matching the NAD IP/subnet to SW1's Vlan99 address.
+
+    Back on SW1, `show aaa servers` now shows both accepts and rejects. `debug radius` shows each packet if you
+    need more (turn it off with `undebug all`).
+  verify:
+  - device: SW1
+    command: show aaa servers
+    expect: '`Response: accept` 1 or more and `reject` 1 or more under `Authen:`.'
+  checks:
+  - id: sw1-radius-reject
+    description: ISE has rejected at least one request (failure drill done) and accepted one
+    device: SW1
+    command: show aaa servers
+    match:
+    - 'Authen: request \d+.*\n\s+Response: accept [1-9]\d*, reject [1-9]\d*'
+    hint: Run the wrong-password test (`test aaa group ISE-GROUP alice WrongPass1 new-code`).
+  - id: sw1-cfg-key-back
+    mode: config
+    description: The RADIUS server still exists after the drill
+    device: SW1
+    match:
+    - '^radius server ISE\s*\n(?:[ \t].*\n)*?[ \t]+key '
+solution_summary: |
+  **What you built:** SW1 on your LAN in VLAN 99 (DHCP), SW1 as an ISE network device (subnet, Cisco profile,
+  location `LAB`, type `ACCESS-SWITCH`, secret `C1sco-ISE-Lab1`), AAA from SW1 to ISE over RADIUS, and the
+  users `alice` (EMPLOYEES) and `bob` (CONTRACTORS).
+
+  **SW1**
+  ```
+  vlan 99
+   name MGMT
+  interface GigabitEthernet0/0
+   switchport mode access
+   switchport access vlan 99
+   spanning-tree portfast
+   spanning-tree bpdufilter enable
+  interface Vlan99
+   ip address dhcp
+  aaa new-model
+  radius server ISE
+   address ipv4 <ISE IP> auth-port 1812 acct-port 1813
+   key C1sco-ISE-Lab1
+  aaa group server radius ISE-GROUP
+   server name ISE
+   ip radius source-interface Vlan99
+  aaa authentication dot1x default group ISE-GROUP
+  aaa authorization network default group ISE-GROUP
+  aaa accounting dot1x default start-stop group ISE-GROUP
+  ```
+
+  **Why it works:** ISE accepts RADIUS only from a known network device with the matching shared secret; the source
+  interface keeps SW1's requests inside the subnet ISE knows. `test aaa` proves the whole path (reachability,
+  NAD, secret, identity store, policy) before any 802.1X port is involved. Next: lab 37, 802.1X with dynamic VLANs.
+hints:
+- Start with reachability - SW1 needs an address on the LAN where ISE lives.
+- ISE answers only devices it knows. Is SW1's Vlan99 address inside the IP/subnet of the ISE network device, and is the
+  shared secret the same on both sides?
+- Live Logs (Operations > RADIUS > Live Logs) shows every request and the reason for a failure.

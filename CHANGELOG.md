@@ -3,6 +3,20 @@
 All notable changes to CML Lab Builder (called ENCOR Lab Builder up to 2.1.0). Versions follow `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
+
+## [3.5.0] - 2026-12-18
+### Added
+- **Cisco ISE walkthrough series** (labs 36-39, course `ise-network-access`) for your own ISE 3.4 VM outside CML,
+  reached through the System Bridge: `36-ise-radius-bringup` (RADIUS to ISE, network device, users and groups,
+  `test aaa`, Live Logs, failure drill), `37-ise-dot1x-dynamic-vlan` (policy set, authorization profiles with VLANs,
+  802.1X closed mode, IOSv supplicants), `38-ise-mab-dacl-coa` (MAB, low-impact mode, downloadable ACL, CoA) and
+  `39-ise-tacacs-device-admin` (Device Admin, shell profiles, command sets, VTY AAA with local fallback). The switch
+  is IOSv-L2, since IOL-L2 does not run 802.1X.
+- **Lab settings (`inputs:` in lab.yaml):** a lab can ask for values from your own network, such as the ISE IP. Enter
+  them under *Lab settings* on the lab page (or `cml-lab-builder inputs <lab> NAME=value`); `{{NAME}}` is filled in
+  across node configs, steps, verify text, checks (regex-escaped) and the solution. *Build* is refused until a
+  required value is saved. Labs with `inputs` need 3.5.0.
+
 ### Fixed
 - **`35-sdwan-fabric-bringup` (pack version 2), step 2 failed to commit on the Manager:**
   - `encapsulation ipsec` was rejected: the Manager's and the Controller's `tunnel-interface` has no encapsulation

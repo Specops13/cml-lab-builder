@@ -880,6 +880,27 @@ GUI work, the certificates and the `request ...` commands are yours. The outputs
 synthesized from Cisco's documentation, not recorded on real devices. *Test lab -> Live test* does not fit this lab
 (the GUI steps cannot be pre-applied), so the first real run of the walkthrough is the test.
 
+### Walkthrough series added in 3.5.0: Cisco ISE (needs app 3.5.0 and your own ISE VM)
+Four walkthroughs, in order, that connect CML switches to a real **Cisco ISE 3.4** VM running outside CML. Install
+them together with the course **ISE series** (`ise-network-access`) in the library.
+
+| Lab | Nodes / RAM | Covers (examples) |
+|---|---|---|
+| `36-ise-radius-bringup`: SW1 on your LAN (VLAN 99 by DHCP through the System Bridge), SW1 as an ISE network device (device groups, shared secret), AAA/RADIUS to ISE, internal users and identity groups, `test aaa`, ISE Live Logs and a failure drill (wrong password, wrong secret, unknown device) | IOSv-L2 + external connector, ~1 GB | ENCOR 5.1.b, CCNA 2.8/5.8, ENARSI 3.1 |
+| `37-ise-dot1x-dynamic-vlan`: allowed protocols, authorization profiles that return a VLAN, a wired policy set, 802.1X closed mode on two ports, two IOSv supplicants (EAP-MD5) landing in VLAN 10 / 20, optional critical VLAN | IOSv-L2 + 2 IOSv, ~2 GB | ENCOR 5.4.b, 5.1.b |
+| `38-ise-mab-dacl-coa`: MAB for a printer (endpoint identity group, fallback timers), monitor / low-impact / closed mode, a downloadable ACL, Change of Authorization from Live Sessions (reauthenticate, quarantine, restore) | IOSv-L2 + 3 IOSv, ~2.5 GB | ENCOR 5.4.b, 5.2.a |
+| `39-ise-tacacs-device-admin`: SSH with a local fallback admin, ISE Device Admin service, TACACS+ profiles and command sets, VTY login / exec / command authorization and accounting, a show-only helpdesk role | IOSv-L2 + external connector, ~1 GB | ENCOR 5.1.a/b, ENARSI 3.1 |
+
+What the series needs:
+- **An ISE 3.4 VM** on the same LAN as CML's **System Bridge** (bridge0), with DHCP on that LAN. A fresh install's
+  90-day evaluation license covers everything the labs use, TACACS+ included.
+- **IOSv-L2** for the switch (`platforms: iosv`): CML's IOL-L2 image accepts 802.1X commands but does not run 802.1X.
+- **Lab settings (new in 3.5.0):** each lab asks for your **ISE IP address** on its page. Save it before *Build*: the
+  app puts it in the starting configs, the step configs (so *Apply this step for me* works), the verify text and the
+  checks. `cml-lab-builder inputs <lab> ISE_IP=192.168.1.50` does the same from the CLI.
+- The ISE side is GUI work, described click by click in each step; the app checks the switch and the hosts. The outputs
+  the labs were validated against are synthesized from Cisco's documentation, so the first real run is the test.
+
 ### RAM estimate and the RAM heavy tag
 Every lab shows an estimate of the CML server RAM it needs, summed from the default RAM of each node's CML 2.9 node
 definition: `iol-xe`/`ioll2-xe` 1 GB, `iosv` 0.5 GB, `iosvl2` 0.75 GB, `csr1000v` 3 GB, `cat8000v` 4 GB, `nxosv9000`
@@ -1373,7 +1394,7 @@ After changing the schema, templates, guide or example, run `python -m cmllab do
 fact you want pinned (0 to 2 asserts). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Version and changelog
-Current version: **3.4.0**. It is shown in the UI header, by `cmllab version` and by `/api/health`.
+Current version: **3.5.0**. It is shown in the UI header, by `cmllab version` and by `/api/health`.
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release, and [Releases](https://github.com/Specops13/cml-lab-builder/releases) for downloads.
 
 ## License

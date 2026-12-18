@@ -1,0 +1,61 @@
+# Starting config: management and RADIUS from lab 36, VLANs and DHCP pools; no 802.1X, hosts without addresses.
+SW1:
+  show ip interface brief: |
+    Interface              IP-Address      OK? Method Status                Protocol
+    GigabitEthernet0/0     unassigned      YES unset  up                    up
+    GigabitEthernet0/1     unassigned      YES unset  up                    up
+    GigabitEthernet0/2     unassigned      YES unset  up                    up
+    GigabitEthernet0/3     unassigned      YES unset  administratively down down
+    Vlan1                  unassigned      YES unset  administratively down down
+    Vlan10                 10.10.0.1       YES NVRAM  up                    up
+    Vlan20                 10.20.0.1       YES NVRAM  up                    up
+    Vlan99                 192.168.1.77    YES DHCP   up                    up
+  show aaa servers: |
+
+    RADIUS: id 1, priority 1, host 192.168.1.50, auth-port 1812, acct-port 1813
+         State: current UP, duration 120s, previous duration 0s
+         Dead: total time 0s, count 0
+         Quarantined: No
+         Authen: request 0, timeouts 0, failover 0, retransmission 0
+                 Response: accept 0, reject 0, challenge 0
+  show vlan brief: |
+
+    VLAN Name                             Status    Ports
+    ---- -------------------------------- --------- -------------------------------
+    1    default                          active    Gi0/3
+    10   EMPLOYEE                         active
+    20   CONTRACTOR                       active
+    99   MGMT                             active    Gi0/0
+    999  UNAUTH                           active    Gi0/1, Gi0/2
+    1002 fddi-default                     act/unsup
+    1003 token-ring-default               act/unsup
+    1004 fddinet-default                  act/unsup
+    1005 trnet-default                    act/unsup
+  show authentication sessions interface GigabitEthernet0/1 details: |
+    No sessions match supplied criteria.
+  show authentication sessions interface GigabitEthernet0/2 details: |
+    No sessions match supplied criteria.
+HOST1:
+  show ip interface brief: |
+    Interface                  IP-Address      OK? Method Status                Protocol
+    GigabitEthernet0/0         unassigned      YES DHCP   up                    up
+    GigabitEthernet0/1         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/2         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/3         unassigned      YES NVRAM  administratively down down
+  ping 10.10.0.1 repeat 5: |
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 10.10.0.1, timeout is 2 seconds:
+    .....
+    Success rate is 0 percent (0/5)
+HOST2:
+  show ip interface brief: |
+    Interface                  IP-Address      OK? Method Status                Protocol
+    GigabitEthernet0/0         unassigned      YES DHCP   up                    up
+    GigabitEthernet0/1         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/2         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/3         unassigned      YES NVRAM  administratively down down
+  ping 10.20.0.1 repeat 5: |
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 10.20.0.1, timeout is 2 seconds:
+    .....
+    Success rate is 0 percent (0/5)

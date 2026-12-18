@@ -1,0 +1,27 @@
+# Synthesized from Cisco IOS 15.2 / IOSv-L2 command references and the ISE Device Administration guide - not recorded
+# on real hardware. State: every step done (netadmin and helpdesk logged in). ISE at the example address 192.168.1.50.
+SW1:
+  show ip ssh: |
+    SSH Enabled - version 2.0
+    Authentication methods:publickey,keyboard-interactive,password
+    Authentication Publickey Algorithms:x509v3-ssh-rsa,ssh-rsa
+    Hostkey Algorithms:x509v3-ssh-rsa,ssh-rsa
+    Encryption Algorithms:aes128-ctr,aes192-ctr,aes256-ctr
+    MAC Algorithms:hmac-sha1,hmac-sha1-96
+    Authentication timeout: 120 secs; Authentication retries: 3
+    Minimum expected Diffie Hellman key size : 2048 bits
+    IOS Keys in SECSH format(ssh-rsa, base64 encoded): SW1.lab.local
+  show tacacs: |
+
+    Tacacs+ Server -  public  :
+                   Server name: ISE
+                Server address: 192.168.1.50
+                   Server port: 49
+                  Socket opens:         14
+                 Socket closes:         14
+                 Socket aborts:          0
+                 Socket errors:          0
+               Socket Timeouts:          0
+       Failed Connect Attempts:          0
+            Total Packets Sent:         31
+            Total Packets Recv:         31

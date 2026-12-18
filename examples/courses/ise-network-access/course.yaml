@@ -1,0 +1,14 @@
+id: ise-network-access
+title: "ISE series: RADIUS, 802.1X, MAB and TACACS+ with a real ISE VM"
+description: >-
+  Four walkthroughs in order that connect CML IOSv-L2 switches to your own Cisco ISE 3.4 VM (outside CML, on the LAN
+  of CML's System Bridge): RADIUS to ISE with users and Live Logs, wired 802.1X with dynamic VLANs, MAB with low-impact
+  mode, a downloadable ACL and CoA, then TACACS+ device administration with command sets. Set your ISE IP under Lab
+  settings in each lab. Needs CML Lab Builder 3.5.0 or later. Its labs come from the lab library.
+author: CML Lab Builder
+version: "1.0"
+labs:
+  - 36-ise-radius-bringup
+  - 37-ise-dot1x-dynamic-vlan
+  - 38-ise-mab-dacl-coa
+  - 39-ise-tacacs-device-admin

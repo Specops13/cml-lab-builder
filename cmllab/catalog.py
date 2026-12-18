@@ -106,9 +106,15 @@ def entries(root: Path | None = None, user_root: Path | None = None, errors: dic
 def _with_modes(res: dict[str, Entry], errors: dict | None) -> dict[str, Entry]:
     """Present each lab in the mode chosen for it at build time (3.3.7, guide.py); a lab whose other shape cannot be
     produced (e.g. a broken guide.yaml) stays in its own shape and is reported in `errors`."""
-    from . import guide
+    from . import guide, inputs
     chosen = guide.modes()
     for k, e in res.items():
+        if e.lab.inputs:            # lab inputs (3.5.0): {{NAME}} -> the student's saved value
+            try:
+                e = res[k] = Entry(inputs.apply(e.lab), e.path, e.source)
+            except Exception as ex:  # noqa: BLE001 - never hide the lab
+                if errors is not None:
+                    errors[str(e.path)] = f"lab inputs: {ex}"
         m = chosen.get(k)
         if not m or m == e.lab.type:
             continue

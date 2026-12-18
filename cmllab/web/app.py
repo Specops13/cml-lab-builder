@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from . import security
 from .. import __version__, ai, autoupdate, catalog, config, courses, exam, faults, history, library, manual, migrate, objectives, packs, progress, report, resources, service, sizing, snapshots, updates, walkthrough
 from .. import solution as solution_mod
+from .. import inputs as inputs_mod
 from ..cml_import import draft_from_topology
 from .. import cml as _cml_mod
 from ..platforms import get as get_platform, render
@@ -314,6 +315,7 @@ def create_app(store: config.SettingsStore | None = None, client_factory=None, r
                 "exam": ex, "hints_total": len(hints), "default_exam_minutes": exam.default_minutes(l),
                 "id": l.id, "title": render(l.title, plat), "summary": render(l.summary, plat),
                 "source": e.source, "task": render(l.task, plat),
+                "inputs": inputs_mod.describe(l), "inputs_missing": inputs_mod.missing(l),
                 "faults": len(l.faults), "fault": fault,
                 "blueprint": l.blueprint, "domain": l.domain, "difficulty": l.difficulty, "nodes": l.node_count,
                 "platforms": l.platforms, "author": l.author, "track": l.track,
@@ -325,6 +327,19 @@ def create_app(store: config.SettingsStore | None = None, client_factory=None, r
                 "hints": [] if ex else hints,          # withheld during an exam (served one by one, penalized)
                 "checks": [{"id": c.id, "mode": c.mode, "description": render(c.description, plat),
                             "device": c.device, "hint": "" if ex else render(c.hint, plat)} for c in l.checks]}
+
+    @app.post("/api/labs/{lab_id}/inputs")
+    def lab_inputs(lab_id: str, body: dict):
+        """Lab settings (3.5.0): the student's values for the lab's inputs, e.g. {"ISE_IP": "192.168.1.50"}."""
+        e = _entry(lab_id)
+        vals = body.get("values") if isinstance(body.get("values"), dict) else None
+        if vals is None:
+            raise HTTPException(400, "values must be an object of NAME: value")
+        try:
+            inputs_mod.save(e.lab, vals)
+        except inputs_mod.InputError as ex:
+            raise HTTPException(400, str(ex))
+        return {"inputs": inputs_mod.describe(e.lab), "inputs_missing": inputs_mod.missing(e.lab)}
 
     @app.post("/api/labs/{lab_id}/console-test")
     def console_test(lab_id: str, node: str):

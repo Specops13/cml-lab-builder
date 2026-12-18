@@ -16,6 +16,8 @@
   "filter.source": "Library labs come from the online lab library; 'My own / imported' are labs you made in the builder or imported from a file.",
   "lab.item": "Open this lab to see the task and build or check it.",
   "lab.build": "Imports the lab into CML as ENCOR-<lab>, starts it and waits until every node has booted.",
+  "lab.inputs": "Lab settings: values from your own network that this lab needs, such as your ISE server's IP address. Save them before Build: they are filled in to the starting configs, step configs, checks and Apply this step.",
+  "lab.inputsSave": "Saves the lab settings for this lab. Rebuild (or Reset) a running lab so its starting configs use the new values.",
   "lab.check": "Grades your work on the running lab. Read-only: only show and ping commands are used.",
   "lab.mode": "Auto tries the live console and falls back to config. Live = device state over SSH; Config = running config via the CML API.",
   "lab.reset": "Wipes all devices back to the starting configs and restarts the lab. Your changes are lost and revealed hints are hidden again.",

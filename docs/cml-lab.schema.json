@@ -200,6 +200,52 @@
       "title": "Fault",
       "type": "object"
     },
+    "Input": {
+      "additionalProperties": false,
+      "description": "A value the lab needs from the student's own network (3.5.0), e.g. the IP address of an ISE VM outside CML.\n`{{NAME}}` anywhere in the lab's text is replaced with the student's value (Lab settings on the lab page).",
+      "properties": {
+        "name": {
+          "description": "Token name, upper case: `{{NAME}}` in the lab text, e.g. ISE_IP",
+          "title": "Name",
+          "type": "string"
+        },
+        "label": {
+          "description": "Field label on the lab page, e.g. 'ISE IP address'",
+          "title": "Label",
+          "type": "string"
+        },
+        "default": {
+          "type": "string",
+          "description": "Example value: used for offline validation, and in the lab until the student saves one",
+          "title": "Default"
+        },
+        "pattern": {
+          "default": "",
+          "description": "Optional regex the whole value must match, e.g. an IPv4 address",
+          "title": "Pattern",
+          "type": "string"
+        },
+        "help": {
+          "default": "",
+          "description": "One line under the field: where the value comes from",
+          "title": "Help",
+          "type": "string"
+        },
+        "required": {
+          "default": true,
+          "description": "Building the lab is refused until the student saves a value",
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "default"
+      ],
+      "title": "Input",
+      "type": "object"
+    },
     "Link": {
       "additionalProperties": false,
       "properties": {
@@ -547,6 +593,15 @@
         "$ref": "#/$defs/Fault"
       },
       "title": "Faults",
+      "type": "array"
+    },
+    "inputs": {
+      "default": [],
+      "description": "Values from the student's own network (3.5.0), e.g. an ISE server IP: `{{NAME}}` in node configs, task, steps, checks and solution is replaced with the saved value (regex-escaped in match/absent)",
+      "items": {
+        "$ref": "#/$defs/Input"
+      },
+      "title": "Inputs",
       "type": "array"
     },
     "author": {

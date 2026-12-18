@@ -1,6 +1,6 @@
 "use strict";
 /* CML Lab Builder UI - vanilla JS, no build step. */
-const APP_JS_VERSION = "3.4.0";  // must equal cmllab.__version__ (tests/test_packaging.py)
+const APP_JS_VERSION = "3.5.0";  // must equal cmllab.__version__ (tests/test_packaging.py)
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 /* links that come from data (CML, GitHub, lab files) are only ever http(s): never javascript: or data: URLs */
@@ -837,7 +837,7 @@ async function selectLab(id) {
       ${l.source === "user" ? '<button data-help="lab.delete" id="a-delete" class="danger">Delete lab</button>' : ""}
       ${l.exam ? "" : markLabBtn(l)}
     </div>
-    <div id="build-confirm"></div>
+    ${inputsPanel(l)}<div id="build-confirm"></div>
     <div class="statusbar"><span data-help="lab.status" class="muted"><span id="status">Status: …</span></span><div class="progress"><div id="boot-bar"></div></div>
       <span data-help="lab.timer">⏱ <span id="timer" class="timer">00:00:00</span></span><button data-help="lab.timerToggle" id="t-toggle" class="hint-btn">Start</button><button data-help="lab.timerReset" id="t-reset" class="hint-btn">Reset timer</button></div>
     ${l.fault ? `<section class="fault-box" data-help="lab.faultBox"><h3>Trouble ticket <span class="tag">fault practice</span></h3>
@@ -900,7 +900,7 @@ async function selectLab(id) {
   if ($("#a-edit")) $("#a-edit").onclick = () => openInBuilder(id);
   if ($("#a-export")) $("#a-export").onclick = () => { location.href = `/api/labs/${encodeURIComponent(id)}/export`; };
   if ($("#a-delete")) $("#a-delete").onclick = () => deleteLab(id, l.title);
-  bindMarkLab(l); bindModeSwitch(l);
+  bindMarkLab(l); bindModeSwitch(l); bindInputs(l);
   $("#t-toggle").onclick = () => (timerState(id).start ? timerPause(id) : timerStart(id));
   $("#t-reset").onclick = () => confirm("Reset the timer?") && timerSet(id, {acc: 0, start: null});
   bindHints($("#lab-detail")); bindConsoleTest(l);
@@ -1274,6 +1274,26 @@ async function stopCmlLab(l, id, title, wipe) {
 
 /* ---------------------------------------------------------------- walkthrough labs: guided, ordered steps */
 let walk = null;   // {lab, status, index}
+/* Lab settings (3.5.0): values from the student's own network (e.g. the ISE IP) that the lab fills in as {{NAME}}. */
+function inputsPanel(l) {
+  if (!l.inputs || !l.inputs.length) return "";
+  const miss = l.inputs_missing || [];
+  return `<section class="${miss.length ? "exam-box" : "walk-intro"}" id="inputs-box" data-help="lab.inputs"><h3 style="margin-top:0">Lab settings${miss.length ? ' <span class="tag warn">set before Build</span>' : ' <span class="tag ok">saved</span>'}</h3>
+    <p class="muted small">This lab uses values from your own network. They are filled in to the configs, steps and checks.</p>
+    ${l.inputs.map((i) => `<label class="inline" style="display:block;margin:.3em 0">${esc(i.label)}
+      <input data-help="lab.inputs" class="lab-input" data-name="${esc(i.name)}" value="${esc(i.value)}" placeholder="${esc(i.default)}" style="width:14em" aria-label="${esc(i.label)}"></label>
+      ${i.help ? `<div class="muted small">${esc(i.help)}</div>` : ""}`).join("")}
+    <div class="toolbar"><button data-help="lab.inputsSave" id="inputs-save" class="primary">Save settings</button></div></section>`;
+}
+function bindInputs(l) {
+  if (!$("#inputs-save")) return;
+  $("#inputs-save").onclick = async () => {
+    const values = {}; $$(".lab-input").forEach((x) => { values[x.dataset.name] = x.value.trim(); });
+    try { await api(`/api/labs/${l.id}/inputs`, {method: "POST", body: JSON.stringify({values})}); toast("Lab settings saved", "ok"); selectLab(l.id); }
+    catch (e) { toast(e.message, "err", 8000); }
+  };
+}
+
 function renderWalkthrough(l) {
   walk = {lab: l, status: l.walkthrough, index: Math.min(l.walkthrough.current, l.steps.length)};
   $("#lab-detail").innerHTML = `
@@ -1289,7 +1309,7 @@ function renderWalkthrough(l) {
       <button data-help="lab.edit" id="a-edit">Edit / copy</button><button data-help="lab.export" id="a-export">Export pack</button>
       ${l.source === "user" ? '<button data-help="lab.delete" id="a-delete" class="danger">Delete lab</button>' : ""}
     </div>
-    <div id="build-confirm"></div>
+    ${inputsPanel(l)}<div id="build-confirm"></div>
     <div class="statusbar"><span data-help="lab.status" class="muted"><span id="status">Status: …</span></span><div class="progress"><div id="boot-bar"></div></div></div>
     <details class="walk-intro"${walk.index === 0 ? " open" : ""}><summary data-help="w.intro">About this walkthrough</summary><div class="task md">${md(l.task)}</div></details>
     <div id="walk-progress" class="walk-progress"></div>
@@ -1297,7 +1317,7 @@ function renderWalkthrough(l) {
     <h3 data-help="lab.activity">Activity</h3><pre id="log" class="log">-</pre>
     <details id="cons-box" hidden><summary data-help="lab.consoles">Consoles</summary><div id="consoles"></div></details>${consoleTestBox(l)}`;
   $("#a-build").onclick = () => confirmBuild(l);
-  bindModeSwitch(l);
+  bindModeSwitch(l); bindInputs(l);
   $("#w-check-all").onclick = () => run("step-check", `/api/labs/${l.id}/walkthrough/check-all`);
   $("#a-reset").onclick = () => confirm("Reset wipes all device configs back to the starting point (hostname and logins only). Your walkthrough progress is kept. Continue?") && run("reset");
   $("#a-destroy").onclick = () => confirm("Delete this lab from CML?") && run("destroy");

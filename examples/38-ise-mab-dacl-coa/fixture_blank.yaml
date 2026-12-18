@@ -1,0 +1,47 @@
+# Starting config: HOST1 on 802.1X (lab 37), Gi0/2 without authentication, no dACL, no CoA.
+SW1:
+  show authentication sessions interface GigabitEthernet0/1 details: |2
+                Interface:  GigabitEthernet0/1
+              MAC Address:  5254.0011.0a01
+             IPv4 Address:  10.10.0.10
+                User-Name:  alice
+                   Status:  Authorized
+                   Domain:  DATA
+           Oper host mode:  single-host
+         Oper control dir:  both
+        Common Session ID:  0A0000010000000C00A1B2C3
+
+    Server Policies:
+               Vlan Group:  Vlan: 10
+
+    Method status list:
+           Method           State
+           dot1x            Authc Success
+  show authentication sessions interface GigabitEthernet0/2 details: |
+    No sessions match supplied criteria.
+  show ip access-lists: ''
+  show authentication sessions: |
+
+    Interface    MAC Address    Method  Domain  Status Fg  Session ID
+    --------------------------------------------------------------------------------------------
+    Gi0/1        5254.0011.0a01 dot1x   DATA    Auth        0A0000010000000C00A1B2C3
+
+    Session count = 1
+HOST1:
+  ping 10.50.0.10 repeat 5: |
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 10.50.0.10, timeout is 2 seconds:
+    !!!!!
+    Success rate is 100 percent (5/5), round-trip min/avg/max = 2/3/5 ms
+PRN1:
+  show ip interface brief: |
+    Interface                  IP-Address      OK? Method Status                Protocol
+    GigabitEthernet0/0         unassigned      YES DHCP   up                    up
+    GigabitEthernet0/1         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/2         unassigned      YES NVRAM  administratively down down
+    GigabitEthernet0/3         unassigned      YES NVRAM  administratively down down
+  ping 10.30.0.1 repeat 5: |
+    Type escape sequence to abort.
+    Sending 5, 100-byte ICMP Echos to 10.30.0.1, timeout is 2 seconds:
+    .....
+    Success rate is 0 percent (0/5)

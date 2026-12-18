@@ -1,0 +1,19 @@
+# Cisco exam objectives this lab covers: '<EXAM> <objective>' from cmllab/exams/*.yaml
+# ENCOR 350-401 v1.2 has no separate 802.1X item in cmllab/exams/encor.yaml; 5.4.b (endpoint security) and 5.1.b (AAA).
+lab:
+- ENCOR 5.4.b
+- ENCOR 5.1.b
+- ENARSI 3.1
+- CCIE-EI 4.1.b
+steps:
+  ise-policy:
+  - ENCOR 5.4.b
+  - ENCOR 5.1.b
+  switch-ports:
+  - ENCOR 5.4.b
+  supplicants:
+  - ENCOR 5.4.b
+  - ENCOR 5.1.b
+  critical-vlan:
+  - ENCOR 5.4.b
+  - ENARSI 3.1
